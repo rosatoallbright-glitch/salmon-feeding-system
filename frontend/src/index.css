@@ -331,3 +331,139 @@ h1 {
     grid-template-columns: 1fr;
   }
 }
+
+/* 登录页 */
+.login-shell {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 24px;
+  background: linear-gradient(135deg, #17372e 0%, #1f4d3f 100%);
+}
+
+.login-card {
+  display: grid;
+  gap: 18px;
+  width: min(380px, 100%);
+  padding: 32px 28px 26px;
+  background: #ffffff;
+  border-radius: 10px;
+  box-shadow: 0 20px 50px rgb(8 24 18 / 28%);
+}
+
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 6px;
+}
+
+.login-brand strong,
+.login-brand small {
+  display: block;
+}
+
+.login-brand strong {
+  font-size: 16px;
+  color: #17211d;
+}
+
+.login-brand small {
+  margin-top: 3px;
+  color: #607169;
+  font-size: 12px;
+}
+
+.login-mark {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  color: #17372e;
+  background: #9fd8bd;
+  border-radius: 8px;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  color: #7b8a83;
+  background: #f4f6f5;
+  border: 1px solid #dfe5e2;
+  border-radius: 7px;
+}
+
+.field:focus-within {
+  border-color: #176b52;
+  color: #176b52;
+}
+
+.field input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  color: #17211d;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-size: 14px;
+}
+
+.login-error {
+  margin: 0;
+  padding: 10px 12px;
+  color: #9a312b;
+  background: #fff1ef;
+  border: 1px solid #ecc4bf;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.login-button {
+  height: 44px;
+  color: #ffffff;
+  background: #176b52;
+  border: none;
+  border-radius: 7px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.login-button:hover:not(:disabled) {
+  background: #145a45;
+}
+
+.login-button:disabled {
+  background: #98b1a8;
+  cursor: not-allowed;
+}
+
+.login-hint {
+  margin: 0;
+  color: #8a9b93;
+  font-size: 12px;
+  text-align: center;
+}
+
+.logout-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 10px;
+  padding: 6px 10px;
+  color: #4a5953;
+  background: transparent;
+  border: 1px solid #dfe5e2;
+  border-radius: 5px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.logout-button:hover {
+  background: #f4f6f5;
+}
