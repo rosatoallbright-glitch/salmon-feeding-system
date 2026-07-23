@@ -1,10 +1,4 @@
-import {
-  ApiError,
-  type ErrorBody,
-  NetworkError,
-  type TokenResponse,
-  type User,
-} from '../types';
+import { ApiError, type ErrorBody, NetworkError, type TokenResponse, type User } from '../types';
 
 const BASE = import.meta.env.VITE_API_BASE_URL || '/api';
 

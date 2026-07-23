@@ -4,77 +4,210 @@ import {
   LayoutDashboard,
   LogOut,
   Settings,
+  TrendingUp,
   Waves,
 } from 'lucide-react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { Avatar, Badge, Layout as AntLayout, Menu, Typography } from 'antd';
+import { useEffect, useState } from 'react';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 
 import { useAuth } from '../hooks/use-auth';
 
-const navItems = [
-  { to: '/dashboard', label: '仪表盘', icon: LayoutDashboard },
-  { to: '/pools', label: '养殖池', icon: Waves },
-  { to: '/analytics', label: '数据分析', icon: LayoutDashboard },
-  { to: '/alerts', label: '告警管理', icon: Bell },
-  { to: '/settings', label: '系统设置', icon: Settings },
+const { Sider, Header, Content } = AntLayout;
+
+interface NavItem {
+  key: string;
+  label: string;
+  icon: React.ReactNode;
+  badge?: number;
+}
+
+const mainNav: NavItem[] = [
+  { key: '/dashboard', label: '仪表盘', icon: <LayoutDashboard size={16} /> },
+  { key: '/pools', label: '养殖池', icon: <Waves size={16} /> },
+  { key: '/feeding/calculator', label: '投喂计算器', icon: <TrendingUp size={16} /> },
 ];
+
+const opsNav: NavItem[] = [
+  { key: '/alerts', label: '告警管理', icon: <Bell size={16} />, badge: 2 },
+  { key: '/settings', label: '系统设置', icon: <Settings size={16} /> },
+];
+
+function useClock() {
+  const [now, setNow] = useState(new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return now;
+}
 
 export default function Layout() {
   const { user, logout } = useAuth();
-  const initial = user?.display_name?.charAt(0) ?? '用户';
+  const { pathname } = useLocation();
+  const now = useClock();
+  const initial = user?.display_name?.charAt(0) ?? '用';
+  const dateStr = now.toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' });
+  const timeStr = now.toLocaleTimeString('zh-CN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+
+  const menuItems = [
+    {
+      type: 'group' as const,
+      label: '主功能',
+      key: 'main',
+      children: mainNav.map((item) => ({
+        key: item.key,
+        icon: item.icon,
+        label: <Link to={item.key}>{item.label}</Link>,
+      })),
+    },
+    {
+      type: 'group' as const,
+      label: '运维',
+      key: 'ops',
+      children: opsNav.map((item) => ({
+        key: item.key,
+        icon: item.icon,
+        label: (
+          <Link to={item.key}>
+            {item.label}
+            {item.badge && (
+              <Badge count={item.badge} size="small" offset={[8, 0]} color="#d7312a" />
+            )}
+          </Link>
+        ),
+      })),
+    },
+  ];
 
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            <Fish size={22} strokeWidth={2.2} />
-          </span>
-          <span>
-            <strong>智能投喂</strong>
-            <small>养殖管理系统</small>
-          </span>
-        </div>
-
-        <nav aria-label="主导航">
-          {navItems.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              className={({ isActive }) => (isActive ? 'nav-item active' : 'nav-item')}
-            >
-              <Icon size={18} />
-              <span>{label}</span>
-            </NavLink>
-          ))}
-        </nav>
-
-        <div className="sidebar-footer">
-          <span>M1 基础框架</span>
-        </div>
-      </aside>
-
-      <div className="workspace">
-        <header className="topbar">
-          <span>默认养殖场</span>
-          <div className="user-chip" aria-label="当前用户">
-            <span className="avatar">{initial}</span>
-            <span>{user?.display_name ?? '未登录'}</span>
-            <button
-              type="button"
-              className="logout-button"
-              onClick={logout}
-              aria-label="退出登录"
-            >
-              <LogOut size={16} />
-              <span>退出</span>
-            </button>
+    <AntLayout style={{ minHeight: '100vh' }}>
+      <Sider
+        width={240}
+        style={{
+          background: '#fcfdfe',
+          borderRight: '1px solid #eaedf1',
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            padding: '16px 20px',
+            height: 56,
+            flexShrink: 0,
+            borderBottom: '1px solid #eaedf1',
+          }}
+        >
+          <div
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: 6,
+              background: '#1664ff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Fish size={18} color="#fff" strokeWidth={2.2} />
           </div>
-        </header>
+          <div>
+            <Typography.Text strong style={{ display: 'block', lineHeight: 1.2, fontSize: 14 }}>
+              智鲑投喂
+            </Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 10 }}>
+              养殖管理系统 v2
+            </Typography.Text>
+          </div>
+        </div>
 
-        <main className="content">
+        <Menu
+          mode="inline"
+          selectedKeys={[pathname]}
+          defaultOpenKeys={['main', 'ops']}
+          items={menuItems}
+          style={{ flex: 1, borderRight: 0, background: 'transparent', paddingTop: 8 }}
+        />
+
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            padding: '12px 16px',
+            borderTop: '1px solid #eaedf1',
+            flexShrink: 0,
+          }}
+        >
+          <Avatar size={32} style={{ background: '#1664ff', flexShrink: 0 }}>
+            {initial}
+          </Avatar>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <Typography.Text
+              strong
+              style={{ display: 'block', fontSize: 13, lineHeight: 1.2 }}
+            >
+              {user?.display_name ?? '未登录'}
+            </Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+              {user?.role === 'admin' ? '管理员' : (user?.role ?? '')}
+            </Typography.Text>
+          </div>
+          <button
+            type="button"
+            onClick={logout}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: '#737a87',
+              cursor: 'pointer',
+              padding: 4,
+            }}
+            title="退出登录"
+          >
+            <LogOut size={16} />
+          </button>
+        </div>
+      </Sider>
+
+      <AntLayout>
+        <Header
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 16,
+            padding: '0 24px',
+            borderBottom: '1px solid #eaedf1',
+          }}
+        >
+          <Typography.Text style={{ color: '#737a87', fontSize: 13 }}>
+            青岛鳌山湾养殖场
+          </Typography.Text>
+          <div style={{ flex: 1 }} />
+          <Typography.Text style={{ color: '#737a87', fontSize: 12 }}>
+            {dateStr}
+          </Typography.Text>
+          <Typography.Text strong style={{ fontSize: 14 }}>
+            {timeStr}
+          </Typography.Text>
+          <Badge dot color="#d7312a">
+            <Bell size={18} color="#737a87" />
+          </Badge>
+        </Header>
+
+        <Content style={{ padding: 24, overflow: 'auto' }}>
           <Outlet />
-        </main>
-      </div>
-    </div>
+        </Content>
+      </AntLayout>
+    </AntLayout>
   );
 }

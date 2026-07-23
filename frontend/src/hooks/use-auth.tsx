@@ -56,21 +56,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [refreshSession]);
 
-  useEffect(() =>
-    onAuthChange((access) => {
-      if (access) return;
-      setUser(null);
-    }),
-  []);
-
-  const login = useCallback(
-    async (username: string, password: string) => {
-      await apiClient.login(username, password);
-      const me = await apiClient.getMe();
-      setUser(me);
-    },
-    [],
+  useEffect(
+    () =>
+      onAuthChange((access) => {
+        if (access) return;
+        setUser(null);
+      }),
+    []
   );
+
+  const login = useCallback(async (username: string, password: string) => {
+    await apiClient.login(username, password);
+    const me = await apiClient.getMe();
+    setUser(me);
+  }, []);
 
   const logout = useCallback(() => {
     clearTokens();
@@ -85,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       logout,
     }),
-    [user, isLoading, login, logout],
+    [user, isLoading, login, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
