@@ -7,26 +7,43 @@ jobs:
     services:
       postgres:
         image: timescale/timescaledb:2.16-pg16
-        env: 
+        env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: salmon_feeding
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/salmon_feeding
       JWT_SECRET: ci-test-secret-at-least-32-characters-long
+      INITIAL_ADMIN_PASSWORD: ci-admin-password
+      SIMULATOR_AUTOSTART: "false"
+      SEED_ON_STARTUP: "false"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - run: pip install -r backend/requirements.txt
-      - run: cd backend && alembic upgrade head && python -m pytest -q
+      - name: Migrate + Test
+        working-directory: backend
+        run: |
+          alembic upgrade head
+          python -m pytest -q
 
   frontend:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
-        with: { version: 9 }
-      - run: cd frontend && pnpm install && pnpm build
+        with: { version: 11 }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Install + Typecheck + Build
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build

@@ -9,3 +9,8 @@ bcrypt==4.2.*
 python-multipart==0.0.*
 structlog==24.*
 httpx==0.28.*
+ruff==0.15.*
+
+# 测试
+pytest==8.3.*
+pytest-asyncio==0.24.*

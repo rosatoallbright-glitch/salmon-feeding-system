@@ -8,20 +8,19 @@ from __future__ import annotations
 
 import asyncio
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import uuid4
 
-import jwt
+from fastapi import Depends, Request
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
 
 sys.path.insert(0, ".")
 
-from src import config as config_module  # type: ignore
 from src import database as database_module  # type: ignore
 from src.auth import service as service_module  # type: ignore
 from src.auth.models import User
-from src.config import settings
 
 
 class FakeSession:
@@ -122,17 +121,19 @@ def test_login_and_me_flow() -> None:
     users_by_id = {str(user.id): user}
     combined = {**users_by_username, **users_by_id}
 
-    from fastapi import Depends
-    from src.auth.dependencies import get_current_user
-    from src.auth.router import router
     from fastapi import FastAPI
 
+    from src.auth.dependencies import get_current_user
+    from src.auth.router import router
+    from src.shared.middleware import ErrorHandlerMiddleware
+
     app = FastAPI()
+    app.add_middleware(ErrorHandlerMiddleware)
 
     async def get_db_override():
         yield FakeSession(combined)
 
-    async def get_current_user_override(request, db):
+    async def get_current_user_override(request: Request, db: AsyncSession = Depends(get_db_override)):
         token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
         payload = service_module.decode_token(token, expected_type="access")
         uid = payload["sub"]
