@@ -1,27 +1,26 @@
 # 三文鱼智能投喂管理系统
 
-基于 AI 协作的三文鱼养殖智能投喂管理系统。提供环境监测、智能投喂计算、告警与企业微信集成、FCR/生长分析等能力。
+基于 AI 协作的三文鱼养殖智能投喂管理系统。提供环境监测、智能投喂计算（Azevedo 模型）、告警规则引擎、企业微信集成等能力。
 
 ## 当前状态
 
 | 里程碑 | 内容 | 状态 |
 |--------|------|------|
-| M1 基础框架 | 工程骨架、配置、异步数据库、中间件、Alembic 迁移、JWT 双 Token 认证、前端登录链路 | ✅ 已完成 |
-| M2 核心投喂 | 养殖池 CRUD、环境数据接入、投喂计算引擎、实时看板 | 🚧 进行中 |
-| M3 告警集成 | 告警规则引擎、企业微信推送 | ⏳ 计划中 |
-| M4 数据分析 | FCR、生长曲线、RAG 知识问答 | ⏳ 计划中 |
-| M5 生产部署 | 多阶段构建、性能优化、上线 | ⏳ 计划中 |
-
-详见 `研发任务拆解与进度管理.md` 和 `PRD-三文鱼智能投喂管理系统.md`。
+| M1 基础框架 | 工程骨架、配置、异步数据库、中间件、Alembic 迁移、JWT 双 Token 认证 | ✅ 已完成 |
+| M2 核心投喂 | 养殖池 CRUD、投喂计算引擎、环境模拟器、实时看板、仪表盘 | ✅ 已完成 |
+| M3 告警与企微 | 规则引擎 + 企微 Webhook + WebSocket + 企微 AI 机器人 | ✅ 已完成 |
+| M4 数据分析 | FCR、生长曲线、Web 端 RAG 知识问答 | ⏳ 计划中 |
+| M5 生产部署 | RBAC、性能优化、上线 | ⏳ 计划中 |
 
 ## 技术栈
 
 | 层级 | 技术 |
 |------|------|
-| 后端 | FastAPI 0.115+ · SQLAlchemy 2.0 async · Alembic · PyJWT + bcrypt · structlog |
-| 数据库 | PostgreSQL 16 + TimescaleDB 2.16 |
-| 前端 | React 18 · Vite 6 · Tailwind CSS 4 · React Router 7 · TanStack React Query 5 |
-| 容器 | Docker + Docker Compose · Python 3.11 · Node 24 + pnpm 11.10 |
+| 后端 | FastAPI 0.115+ · SQLAlchemy 2.0 async · Alembic · PyJWT + bcrypt · structlog · httpx |
+| 数据库 | PostgreSQL 16 + TimescaleDB 2.16（时序超表） |
+| 前端 | React 18 · Vite 6 · Ant Design v6 · Recharts · TanStack React Query 5 |
+| 实时 | WebSocket（告警推送） |
+| 容器 | Docker + Docker Compose · Python 3.11 · pnpm 11 |
 
 ## 项目结构
 
@@ -29,63 +28,56 @@
 salmon-feeding-system/
 ├── backend/
 │   ├── src/
-│   │   ├── main.py              # FastAPI 入口
-│   │   ├── config.py            # Pydantic Settings 集中配置（fail-fast）
-│   │   ├── database.py          # 异步 engine + session + check_db
-│   │   ├── seed.py              # 幂等初始化开发管理员
-│   │   ├── auth/                # 认证模块（models/schemas/service/router/dependencies）
-│   │   ├── feeding/             # 投喂模块（M2 填充）
-│   │   ├── environment/         # 环境模块（M2 填充）
-│   │   ├── alert/               # 告警模块（M3 填充）
+│   │   ├── main.py              # FastAPI 入口 + lifespan（引擎/模拟器启停）
+│   │   ├── config.py            # Pydantic Settings（fail-fast）
+│   │   ├── database.py          # 异步 engine + session + get_db
+│   │   ├── seed.py              # 幂等初始化管理员
+│   │   ├── auth/                # 认证模块（JWT 双 Token + bcrypt）
+│   │   ├── pools/               # 养殖池 CRUD
+│   │   ├── environment/         # 环境数据（TimescaleDB 超表读写）
+│   │   ├── feeding/             # 投喂计算引擎 + 投喂/生长记录
+│   │   ├── simulator/           # 环境模拟器（昼夜节律 + 异常注入）
+│   │   ├── alert/               # 告警（规则引擎 + 企微 + WebSocket）
 │   │   └── shared/              # errors / logging / middleware
-│   ├── migrations/              # Alembic 迁移
+│   ├── migrations/              # Alembic 迁移（0001→0003）
 │   ├── tests/
 │   └── Dockerfile
 ├── frontend/
 │   ├── src/
-│   │   ├── lib/api-client.ts    # 类型化 fetch + JWT + 401 自动刷新
-│   │   ├── hooks/use-auth.tsx   # AuthProvider + useAuth
-│   │   ├── pages/               # Login / Dashboard / Placeholder
-│   │   ├── components/          # Layout / ProtectedRoute
-│   │   └── types/
+│   │   ├── lib/api-client.ts    # fetch 封装 + JWT + 401 自动刷新
+│   │   ├── hooks/               # use-auth / use-pools / use-feeding / use-alerts / use-websocket 等
+│   │   ├── components/          # Layout / ProtectedRoute / ui.tsx（antd 封装）/ EnvChart
+│   │   ├── pages/               # Dashboard / PoolList / PoolDetail / FeedingCalculator / Alerts / AlertRules 等
+│   │   └── types/               # 完整 TypeScript 类型定义
 │   └── Dockerfile
+├── data/                        # 养殖领域数据集（知识库 + 历史数据）
 ├── docker-compose.yml           # postgres + backend + frontend
+├── .github/workflows/ci.yml     # CI：pytest + pnpm build
 ├── .env.example
-└── *.md                         # PRD / 评审 / 任务拆解 / M1 文档
+└── *.md                         # PRD / 评审 / 任务拆解 / M1~M3 文档
 ```
 
 ## 快速开始
 
 ### 前置要求
 
-- Docker Desktop 4.82+（含 Docker Engine 29.6+ 与 Compose v2）
-- 无需本机安装 PostgreSQL、Python 3.11 或 Node；后端在容器内运行，前端也可在容器内运行
+- Docker Desktop（含 Docker Engine 与 Compose v2）
+- 无需本机安装 PostgreSQL、Python 3.11 或 Node
 
 ### 启动步骤
 
 ```powershell
 # 1. 复制环境变量模板并填写
 Copy-Item .env.example .env
-# 编辑 .env，替换以下值（务必修改，示例值不可直接用于生产）：
+# 编辑 .env，替换以下值：
 #   POSTGRES_PASSWORD        数据库密码
-#   JWT_SECRET               至少 32 字符的随机字符串
-#   INITIAL_ADMIN_PASSWORD   开发管理员密码（至少 8 字符）
-```
+#   JWT_SECRET               至少 32 字符随机字符串
+#   INITIAL_ADMIN_PASSWORD   开发管理员密码（至少 6 字符）
 
-生成随机 JWT_SECRET：
-
-```powershell
--join ((48..57)+(65..90)+(97..122) | Get-Random -Count 64 | ForEach-Object {[char]$_})
-```
-
-```powershell
-# 2. 校验 Compose 配置展开
-docker compose config
-
-# 3. 构建并启动三服务
+# 2. 构建并启动
 docker compose up --build -d
 
-# 4. 查看服务状态
+# 3. 查看状态
 docker compose ps
 ```
 
@@ -93,34 +85,61 @@ docker compose ps
 
 | 入口 | 地址 | 说明 |
 |------|------|------|
-| 前端 | http://localhost:5173 | 登录页 → 输入 `admin` / 你设置的密码 → 跳转仪表盘 |
-| 后端 API | http://localhost:8000 | 健康检查 / 鉴权接口 |
-| Swagger 文档 | http://localhost:8000/docs | OpenAPI 交互式文档 |
+| 前端 | http://localhost:5173 | `admin` / 你设置的密码 |
+| 后端 API | http://localhost:8000 | — |
+| Swagger | http://localhost:8000/docs | OpenAPI 文档 |
 
-### 健康检查
+### 模拟器与种子数据
 
-```powershell
-# 存活
-curl http://localhost:8000/health
-# → {"status":"ok"}
-
-# 就绪（含数据库连接状态）
-curl http://localhost:8000/ready
-# → {"status":"ok","checks":{"database":{"status":"ok"}}}
-```
-
-### 登录验证
+后端启动后通过 API 操作：
 
 ```powershell
-# 登录获取双 Token
-curl -X POST http://localhost:8000/api/auth/login `
-  -H "Content-Type: application/json" `
-  -d '{"username":"admin","password":"<你设置的密码>"}'
+# 登录
+$t = (curl -s -X POST http://localhost:8000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"admin","password":"admin123"}' | jq -r .access_token)
 
-# 带 access_token 访问当前用户
-curl http://localhost:8000/api/auth/me `
-  -H "Authorization: Bearer <access_token>"
+# 生成 3 池 × 7 天种子数据
+curl -s -X POST http://localhost:8000/api/simulator/seed \
+  -H "Authorization: Bearer $t"
+
+# 启动模拟器（每 30s 生成环境数据）
+curl -s -X POST http://localhost:8000/api/simulator/start \
+  -H "Authorization: Bearer $t"
 ```
+
+### 告警演示
+
+```powershell
+# 注入低氧异常 → 引擎 2s 内生成 P0 告警
+curl -s -X POST "http://localhost:8000/api/simulator/inject?pool_id=<POOL_ID>&mode=low_oxygen" \
+  -H "Authorization: Bearer $t"
+
+# 查看告警
+curl -s http://localhost:8000/api/alerts \
+  -H "Authorization: Bearer $t"
+```
+
+## 核心特性
+
+### 投喂计算引擎
+- Azevedo 基础模型：`FI = 0.006 × BW^0.80 × e^(0.287×T − 0.012×T²)`
+- Hill 溶氧修正 + FAO 投喂表降级
+- 高/低温边界拒绝 + 分餐频率 + 粒径匹配
+
+### 告警规则引擎
+- 5 条默认规则：溶氧过低(P0)、水温过高/低(P0/P1)、氨氮超标(P1)、数据中断(P1)
+- asyncio 30s 轮询 + 状态机（active→acknowledged→recovered）+ 去重
+- 异常注入即刻触发，不等轮询周期
+
+### 企业微信集成
+- 群机器人 Webhook 推送（告警/恢复/日报三种模板 + 重试降级）
+- 内置 AI 机器人（零代码后台配置，基于 6 份领域文档的知识集问答）
+- 推送成功率监控（alert_push_log 表）
+
+### 实时推送
+- WebSocket `/ws/alerts`（告警创建/状态变更实时广播）
+- 前端自动重连 + 心跳 + Token 鉴权
 
 ## 环境变量
 
@@ -129,67 +148,59 @@ curl http://localhost:8000/api/auth/me `
 | 变量 | 必填 | 默认 | 说明 |
 |------|------|------|------|
 | `POSTGRES_PASSWORD` | ✅ | — | 数据库密码 |
-| `JWT_SECRET` | ✅ | — | JWT 签名密钥，至少 32 字符 |
-| `INITIAL_ADMIN_PASSWORD` | ✅ | — | 开发管理员初始密码，至少 8 字符 |
-| `INITIAL_ADMIN_USERNAME` | — | admin | 开发管理员用户名 |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | — | 15 | Access Token 有效期 |
-| `REFRESH_TOKEN_EXPIRE_DAYS` | — | 7 | Refresh Token 有效期 |
-| `CORS_ORIGINS` | — | http://localhost:5173 | 允许的跨域来源 |
-
-> ⚠️ `.env` 已在 `.gitignore` 中忽略，**切勿**将真实密钥提交到版本库。生产环境必须重新生成所有密钥，不得复用示例值。
+| `JWT_SECRET` | ✅ | — | JWT 密钥，至少 32 字符 |
+| `INITIAL_ADMIN_PASSWORD` | ✅ | — | 管理员初始密码 |
+| `SIMULATOR_AUTOSTART` | — | false | 启动时自动开启模拟 |
+| `SEED_ON_STARTUP` | — | false | 启动时自动生成种子 |
+| `WECHAT_WEBHOOK_URL` | — | — | 企微群机器人 Webhook |
 
 ## 本地开发
 
-### 后端（容器内）
+### 后端
 
 ```powershell
-# 进入后端容器执行命令
-docker compose exec backend alembic revision --autogenerate -m "描述"
+# 迁移
 docker compose exec backend alembic upgrade head
-docker compose exec backend python -m src.seed
+docker compose exec backend alembic revision --autogenerate -m "描述"
 
-# 运行测试
-docker compose exec backend pytest
+# 测试
+docker compose exec backend python -m pytest -q
+
+# 源码挂载 ./backend/src 和 ./backend/migrations，修改即热重载
 ```
 
-源码通过卷挂载 `./backend/src` 与 `./backend/migrations`，修改即热重载。
-
-### 前端（容器或本机）
-
-容器内已自动热重载。如需本机开发：
+### 前端
 
 ```powershell
-cd frontend
-pnpm install
-pnpm dev
+cd frontend && pnpm install && pnpm dev
+# Vite 代理 /api/* → http://localhost:8000
 ```
 
-`vite.config.ts` 默认将 `/api/*` 代理到 `http://localhost:8000`，确保请求转至本机后端容器。
+## API 端点汇总（M3 累计 30+）
 
-## M1 已实现功能
-
-- **工程骨架**：feature-first 后端结构 + 前端路由骨架
-- **集中配置**：Pydantic Settings 启动时 fail-fast 校验
-- **异步数据库**：asyncpg + SQLAlchemy 2.0 + Alembic 迁移 + 幂等 seed
-- **全局中间件**：请求 ID 注入、structlog JSON 日志、CORS、统一错误处理
-- **JWT 双 Token 认证**：access 15min + refresh 7d，bcrypt 密码哈希
-- **前端登录链路**：登录页 → Vite 代理 → 401 单次自动刷新 → 路由保护
-- **一键部署**：`docker compose up` 启动 postgres + backend + frontend
-
-M1 验收清单 M1-AC-01 ~ M1-AC-10 全部通过，详见 `M1-完成报告.md`。
+| 模块 | 端点 |
+|------|------|
+| auth | `POST /api/auth/login` `/refresh` `GET /me` |
+| pools | `GET/POST /api/pools` `GET/PUT/DELETE /api/pools/{id}` |
+| environment | `GET /environment/current` `/history` `POST /ingest` |
+| feeding | `POST /feeding/calculate` `GET/POST /feeding/records` |
+| growth | `GET/POST /growth/records` |
+| simulator | `POST /simulator/start` `/stop` `/seed` `/inject` `/inject/clear` `GET /status` |
+| alerts | `GET /api/alerts` `/summary` `/{id}` `POST /{id}/ack` `/recover` `/test-wechat` `/daily-report` |
+| rules | `GET/POST /api/alert-rules` `PUT /{id}` `POST /{id}/toggle` |
+| WS | `/ws/alerts` |
 
 ## 文档导航
 
 | 文档 | 说明 |
 |------|------|
-| `PRD-三文鱼智能投喂管理系统.md` | 产品需求文档 v1.0 |
-| `PRD-v2-智能投喂管理系统-模拟环境版.md` | 模拟环境版 PRD |
-| `评审材料-设计与研发评审.md` | 设计与研发评审材料 |
+| `PRD-v2-智能投喂管理系统-模拟环境版.md` | 产品需求文档 |
+| `评审材料-设计与研发评审.md` | 设计评审材料 |
 | `研发任务拆解与进度管理.md` | 里程碑与任务拆解 |
-| `M1-基础框架开发文档.md` | M1 开发指引 |
-| `M1-完成报告.md` | M1 完成报告与验收记录 |
-| `M1-测试文档.md` | M1 测试文档 |
-| `M2-核心投喂开发文档.md` | M2 开发指引 |
+| `AGENTS.md` | AI 协作指南 |
+| `M1-基础框架开发文档.md` / `M1-完成报告.md` / `M1-测试文档.md` | M1 文档 |
+| `M2-核心投喂开发文档.md` / `M2-完成报告.md` / `M2-测试文档.md` | M2 文档 |
+| `M3-告警与企微开发文档.md` / `M3-完成报告.md` / `M3-测试文档.md` | M3 文档 |
 
 ## 许可
 
