@@ -1,9 +1,12 @@
 import {
   Bell,
+  ClipboardList,
   Fish,
   LayoutDashboard,
   LogOut,
+  MessageSquare,
   Settings,
+  Shield,
   TrendingUp,
   Waves,
 } from 'lucide-react';
@@ -26,11 +29,14 @@ const mainNav: NavItem[] = [
   { key: '/dashboard', label: '仪表盘', icon: <LayoutDashboard size={16} /> },
   { key: '/pools', label: '养殖池', icon: <Waves size={16} /> },
   { key: '/feeding/calculator', label: '投喂计算器', icon: <TrendingUp size={16} /> },
+  { key: '/feeding/records', label: '投喂记录', icon: <ClipboardList size={16} /> },
 ];
 
 const opsNav: NavItem[] = [
-  { key: '/alerts', label: '告警管理', icon: <Bell size={16} />, badge: 2 },
-  { key: '/settings', label: '系统设置', icon: <Settings size={16} /> },
+  { key: '/alerts', label: '告警管理', icon: <Bell size={16} />, badge: 0 },
+  { key: '/alert-rules', label: '告警规则', icon: <Shield size={16} /> },
+  { key: '/settings/simulator', label: '模拟器', icon: <Settings size={16} /> },
+  { key: '/settings/wechat', label: '企微配置', icon: <MessageSquare size={16} /> },
 ];
 
 function useClock() {
@@ -152,14 +158,11 @@ export default function Layout() {
             {initial}
           </Avatar>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <Typography.Text
-              strong
-              style={{ display: 'block', fontSize: 13, lineHeight: 1.2 }}
-            >
+            <Typography.Text strong style={{ display: 'block', fontSize: 13, lineHeight: 1.2 }}>
               {user?.display_name ?? '未登录'}
             </Typography.Text>
             <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-              {user?.role === 'admin' ? '管理员' : (user?.role ?? '')}
+              {user?.role === 'admin' ? '管理员' : user?.role ?? ''}
             </Typography.Text>
           </div>
           <button
@@ -193,9 +196,7 @@ export default function Layout() {
             青岛鳌山湾养殖场
           </Typography.Text>
           <div style={{ flex: 1 }} />
-          <Typography.Text style={{ color: '#737a87', fontSize: 12 }}>
-            {dateStr}
-          </Typography.Text>
+          <Typography.Text style={{ color: '#737a87', fontSize: 12 }}>{dateStr}</Typography.Text>
           <Typography.Text strong style={{ fontSize: 14 }}>
             {timeStr}
           </Typography.Text>

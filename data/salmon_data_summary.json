@@ -1,0 +1,10 @@
+{
+  "total_daily_records": 9125,
+  "total_meal_records": 20694,
+  "total_sensor_records": 36500,
+  "total_sampling_records": 1305,
+  "lookup_table_records": 240,
+  "cage_count": 5,
+  "date_range": ["2024-01-01", "2028-12-29"],
+  "anomaly_count": 115
+}

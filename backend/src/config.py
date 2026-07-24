@@ -17,7 +17,9 @@ class Settings(BaseSettings):
     )
 
     database_url: str = Field(..., description="PostgreSQL 异步连接串")
-    jwt_secret: str = Field(..., min_length=32, description="JWT 签名密钥，至少 32 字符")
+    jwt_secret: str = Field(
+        ..., min_length=32, description="JWT 签名密钥，至少 32 字符"
+    )
     jwt_algorithm: str = Field(default="HS256")
     access_token_expire_minutes: int = Field(default=15, ge=1)
     refresh_token_expire_days: int = Field(default=7, ge=1)
@@ -28,6 +30,10 @@ class Settings(BaseSettings):
     initial_admin_username: str = Field(default="admin", min_length=2, max_length=50)
     initial_admin_password: str = Field(..., min_length=6, max_length=100)
     initial_admin_display_name: str = Field(default="系统管理员", max_length=100)
+
+    simulator_autostart: bool = Field(default=False)
+    simulator_interval_seconds: int = Field(default=30, ge=5, le=3600)
+    seed_on_startup: bool = Field(default=False)
 
     @field_validator("database_url")
     @classmethod
@@ -43,17 +49,13 @@ class Settings(BaseSettings):
     @classmethod
     def _validate_jwt_secret(cls, value: str) -> str:
         if value.startswith("replace-with"):
-            raise ValueError(
-                "JWT_SECRET 仍是示例占位值，请生成至少 32 字符的随机密钥"
-            )
+            raise ValueError("JWT_SECRET 仍是示例占位值，请生成至少 32 字符的随机密钥")
         return value
 
     @property
     def cors_origin_list(self) -> list[str]:
         return [
-            origin.strip()
-            for origin in self.cors_origins.split(",")
-            if origin.strip()
+            origin.strip() for origin in self.cors_origins.split(",") if origin.strip()
         ]
 
     @property
@@ -69,15 +71,20 @@ class Settings(BaseSettings):
 def get_settings() -> Settings:
     try:
         return Settings()
-    except Exception as error:
-        missing = getattr(error, "errors", lambda: [str(error)])()
-        formatted = "; ".join(
-            f"{'/'.join(str(p) for p in e.get('loc', [])) or 'root'}: {e.get('msg', '')}"
-            for e in missing
-        ) or str(error)
+    except Exception as exc:
+        exc_str = str(exc)
+        missing = getattr(exc, "errors", lambda: [exc_str])()
+        formatted = (
+            "; ".join(
+                f"{'/'.join(str(p) for p in e.get('loc', [])) or 'root'}: "
+                f"{e.get('msg', '')}"
+                for e in missing
+            )
+            or exc_str
+        )
         raise RuntimeError(
             "启动配置校验失败，请检查环境变量/.env：\n  " + formatted
-        ) from error
+        ) from exc
 
 
 settings = get_settings()

@@ -2,30 +2,51 @@
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
+from .alert.router import alert_router, rule_router
+from .alert.ws import ws_alerts_endpoint
 from .auth.router import router as auth_router
 from .config import settings
 from .database import check_db
+from .environment.router import router as environment_router
+from .feeding.router import growth_router
+from .feeding.router import router as feeding_router
+from .pools.router import router as pools_router
 from .shared.logging import configure_logging, logger
 from .shared.middleware import (
     ErrorHandlerMiddleware,
     RequestContextMiddleware,
     add_cors,
 )
+from .simulator.router import router as simulator_router
+from .simulator.service import lifespan as sim_lifespan
 
 configure_logging()
+
+
+@asynccontextmanager
+async def app_lifespan(_app: FastAPI):
+    logger.info("app.startup", port=settings.port, log_level=settings.log_level)
+
+    from .alert.engine import start as start_engine
+    from .alert.engine import stop as stop_engine
+
+    start_engine()
+
+    async with sim_lifespan():
+        yield
+
+    await stop_engine()
+
 
 app = FastAPI(
     title="三文鱼智能投喂管理系统",
     version="0.1.0",
+    lifespan=app_lifespan,
 )
-
-
-@app.on_event("startup")
-async def _on_startup() -> None:
-    logger.info("app.startup", port=settings.port, log_level=settings.log_level)
-
 
 app.add_middleware(RequestContextMiddleware)
 app.add_middleware(ErrorHandlerMiddleware)
@@ -47,3 +68,13 @@ async def ready() -> dict[str, object]:
 
 
 app.include_router(auth_router)
+app.include_router(pools_router)
+app.include_router(environment_router)
+app.include_router(feeding_router)
+app.include_router(growth_router)
+app.include_router(simulator_router)
+app.include_router(alert_router)
+app.include_router(rule_router)
+
+# WebSocket 端点
+app.websocket("/ws/alerts")(ws_alerts_endpoint)

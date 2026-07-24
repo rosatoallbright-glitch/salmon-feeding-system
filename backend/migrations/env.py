@@ -10,13 +10,13 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
-from src.alert.models import Alert  # noqa: F401  # 确保模型注册到 metadata
+from src.alert.models import Alert, AlertPushLog, AlertRule  # noqa: F401
 from src.auth.models import User  # noqa: F401  # 确保模型注册到 metadata
+from src.config import settings
+from src.database import Base
 from src.environment.models import EnvironmentData  # noqa: F401
 from src.feeding.models import FeedingRecord, GrowthRecord  # noqa: F401
 from src.pools.models import Pool  # noqa: F401
-from src.config import settings
-from src.database import Base
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.database_url)
@@ -40,7 +40,9 @@ def run_migrations_offline() -> None:
 
 
 def do_run_migrations(connection: Connection) -> None:
-    context.configure(connection=connection, target_metadata=target_metadata, compare_type=True)
+    context.configure(
+        connection=connection, target_metadata=target_metadata, compare_type=True
+    )
     with context.begin_transaction():
         context.run_migrations()
 

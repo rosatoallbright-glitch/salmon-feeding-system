@@ -4,10 +4,14 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
+from typing import TYPE_CHECKING
 from uuid import UUID
 
-from sqlalchemy import ForeignKey, Numeric, String, text
+from sqlalchemy import DateTime, ForeignKey, Numeric, String, text
 from sqlalchemy.orm import Mapped, mapped_column
+
+if TYPE_CHECKING:
+    from .schemas import EnvPointResponse
 
 from ..database import Base
 
@@ -22,6 +26,7 @@ class EnvironmentData(Base):
     __tablename__ = "environment_data"
 
     time: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
         primary_key=True,
         server_default=text("now()"),
     )
@@ -41,12 +46,23 @@ class EnvironmentData(Base):
 
     def to_response(self) -> "EnvPointResponse":
         from .schemas import EnvPointResponse
+
         return EnvPointResponse(
             time=self.time.isoformat() if self.time else None,
             pool_id=str(self.pool_id),
-            temperature=float(self.temperature) if self.temperature is not None else None,
-            dissolved_oxygen=float(self.dissolved_oxygen) if self.dissolved_oxygen is not None else None,
+            temperature=(
+                float(self.temperature) if self.temperature is not None else None
+            ),
+            dissolved_oxygen=(
+                float(self.dissolved_oxygen)
+                if self.dissolved_oxygen is not None
+                else None
+            ),
             ph=float(self.ph) if self.ph is not None else None,
-            ammonia_nitrogen=float(self.ammonia_nitrogen) if self.ammonia_nitrogen is not None else None,
+            ammonia_nitrogen=(
+                float(self.ammonia_nitrogen)
+                if self.ammonia_nitrogen is not None
+                else None
+            ),
             source=self.source,
         )

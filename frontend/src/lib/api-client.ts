@@ -15,6 +15,10 @@ export function onAuthChange(listener: (access: string | null) => void): () => v
   return () => authListeners.delete(listener);
 }
 
+export function getAccessToken(): string | null {
+  return access_token;
+}
+
 export function setTokens(access: string, refresh: string): void {
   access_token = access;
   refresh_token = refresh;

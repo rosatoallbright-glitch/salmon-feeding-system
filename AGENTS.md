@@ -2,7 +2,7 @@
 
 ## 1. 核心定位与技术栈约束
 
-你是本项目的全栈开发智能体。在生成或修改代码时，必须严格遵守以下技术栈约束：
+你是本项目的全栈开发智能体，回复时要说中文。在生成或修改代码时，必须严格遵守以下技术栈约束：
 *   **后端**：Python 3.11 + FastAPI 0.115+ + SQLAlchemy 2.0 (全异步 asyncpg)[cite: 2, 5]。
 *   **前端**：React 18 + Vite 6 + Ant Design v6 + Tailwind CSS 4（仅布局工具类）+ TanStack React Query 5 + Recharts[cite: 2, 5]。
 *   **数据库**：PostgreSQL 16 + TimescaleDB 2.16 (必须处理时序数据)[cite: 2, 5]。
@@ -37,3 +37,10 @@
 *   修改代码后，需提示人类开发者执行端到端脚本（如 `curl` 测试验证）[cite: 1]。
 *   后端验证必须通过 `pytest` 测试，特别是 `calculator.py` 必须覆盖 FAO 降级、高低温边界等场景[cite: 4]。
 *   前端代码修改必须确保能通过 `tsc -b` 与 `pnpm build` 类型校验与构建[cite: 4]。
+  
+
+ ## 6. Git 仓库与分支规范 (Repository)
+- GitHub (origin)：默认分支为 main，推送命令 git push origin master:main。禁止在 GitHub 上创建 master 分支。
+- Gitee (gitee)：默认分支为 master，推送命令 git push gitee master。禁止在 Gitee 上创建 main 分支。
+- 本地工作分支统一为 master，通过 refspec 映射到 GitHub 的 main：git push origin master:main。
+- 提交前必须确认远程目标分支名称正确，避免反向覆盖。

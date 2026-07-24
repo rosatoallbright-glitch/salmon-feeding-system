@@ -1,0 +1,42 @@
+[
+  {
+    "cage_id": "CAGE-A01",
+    "system": "海水网箱",
+    "location": "龙羊峡库区",
+    "initial_count": 150000,
+    "initial_avg_weight_g": 120,
+    "stocking_date": "2024-01-15"
+  },
+  {
+    "cage_id": "CAGE-A02",
+    "system": "海水网箱",
+    "location": "龙羊峡库区",
+    "initial_count": 148000,
+    "initial_avg_weight_g": 125,
+    "stocking_date": "2024-01-20"
+  },
+  {
+    "cage_id": "CAGE-B01",
+    "system": "陆基RAS",
+    "location": "山东日照",
+    "initial_count": 50000,
+    "initial_avg_weight_g": 300,
+    "stocking_date": "2024-02-01"
+  },
+  {
+    "cage_id": "CAGE-B02",
+    "system": "陆基RAS",
+    "location": "山东日照",
+    "initial_count": 52000,
+    "initial_avg_weight_g": 290,
+    "stocking_date": "2024-02-05"
+  },
+  {
+    "cage_id": "CAGE-C01",
+    "system": "海水网箱",
+    "location": "福建东山",
+    "initial_count": 200000,
+    "initial_avg_weight_g": 80,
+    "stocking_date": "2024-03-01"
+  }
+]
