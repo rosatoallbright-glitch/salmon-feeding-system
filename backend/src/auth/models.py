@@ -41,9 +41,12 @@ class User(Base):
 
     def to_response(self) -> "UserResponse":
         from .schemas import UserResponse
+
         return UserResponse(
             id=str(self.id),
             username=self.username,
             role=self.role,
             display_name=self.display_name,
+            is_active=self.is_active,
+            created_at=self.created_at.isoformat() if self.created_at else None,
         )

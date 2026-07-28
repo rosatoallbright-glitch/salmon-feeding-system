@@ -5,6 +5,8 @@ export interface User {
   username: string;
   role: UserRole;
   display_name: string;
+  is_active?: boolean;
+  created_at?: string;
 }
 
 export interface TokenResponse {
@@ -204,4 +206,130 @@ export interface AlertRuleUpdate {
 export interface AlertWsPayload {
   type: 'new' | 'status_change';
   alert: Alert;
+}
+
+// ═══ M4 数据分析类型 ═══
+
+export interface FcrResult {
+  pool_id: string;
+  total_feed_kg: number;
+  initial_biomass_kg: number;
+  final_biomass_kg: number;
+  biomass_gain_kg: number;
+  bfcr: number;
+  efcr: number;
+  fcr_label: string;
+  daily_feed_kg: number;
+}
+
+export interface WeeklyFcrPoint {
+  week_start: string;
+  total_feed_kg: number;
+  biomass_gain_kg: number;
+  bfcr: number;
+}
+
+export interface FcrTrend {
+  pool_id: string;
+  points: WeeklyFcrPoint[];
+}
+
+export interface GrowthPoint {
+  day_of_culture: number;
+  avg_weight: number;
+  record_date: string;
+}
+
+export interface GrowthResult {
+  pool_id: string;
+  points: GrowthPoint[];
+  sgr: number;
+  label: string;
+}
+
+export interface EfficiencyPoint {
+  date: string;
+  total_suggested_kg: number;
+  total_actual_kg: number;
+  deviation_pct: number;
+}
+
+export interface EfficiencyResult {
+  pool_id: string;
+  abnormal_rate: number;
+  deviation_avg: number;
+  trend: EfficiencyPoint[];
+}
+
+export interface AnalyticsSummary {
+  active_pools: number;
+  total_feed_kg: number;
+}
+
+// ═══ M4 批次类型 ═══
+
+export type BatchStatus = 'active' | 'completed' | 'cancelled';
+
+export interface Batch {
+  id: string;
+  name: string;
+  pool_id?: string | null;
+  start_date: string;
+  end_date?: string | null;
+  initial_fish_count: number;
+  initial_avg_weight: number;
+  final_fish_count?: number | null;
+  final_avg_weight?: number | null;
+  mortality_count: number;
+  status: BatchStatus;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface BatchCreate {
+  name: string;
+  pool_id?: string;
+  start_date: string;
+  initial_fish_count: number;
+  initial_avg_weight: number;
+}
+
+export interface BatchHarvest {
+  final_fish_count: number;
+  final_avg_weight: number;
+  mortality_count: number;
+}
+
+export interface BatchSummary {
+  batch_id: string;
+  name: string;
+  pool_id?: string | null;
+  status: string;
+  total_feed_kg: number;
+  initial_biomass_kg: number;
+  final_biomass_kg: number;
+  biomass_gain_kg: number;
+  bfcr: number;
+  mortality_count: number;
+}
+
+// ═══ M4 知识库类型 ═══
+
+export interface KnowledgeDoc {
+  id: string;
+  filename: string;
+  title?: string | null;
+  file_type: string;
+  chunk_count: number;
+  status: 'pending' | 'processing' | 'ready' | 'error';
+  error_msg?: string | null;
+  uploaded_at?: string | null;
+  processed_at?: string | null;
+}
+
+// ═══ M5 用户管理类型 ═══
+
+export interface UserManage extends User {
+  is_active: boolean;
+  created_at?: string;
 }

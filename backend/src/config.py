@@ -34,6 +34,13 @@ class Settings(BaseSettings):
     simulator_autostart: bool = Field(default=False)
     simulator_interval_seconds: int = Field(default=30, ge=5, le=3600)
     seed_on_startup: bool = Field(default=False)
+    wechat_webhook_url: str = Field(default="")
+
+    llm_api_key: str = Field(default="")
+    llm_base_url: str = Field(default="https://api.deepseek.com")
+    llm_model: str = Field(default="deepseek-chat")
+    embedding_base_url: str = Field(default="http://host.docker.internal:11434/v1")
+    embedding_model: str = Field(default="bge-m3")
 
     @field_validator("database_url")
     @classmethod

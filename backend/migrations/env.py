@@ -12,11 +12,13 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from src.alert.models import Alert, AlertPushLog, AlertRule  # noqa: F401
 from src.auth.models import User  # noqa: F401  # 确保模型注册到 metadata
+from src.batches.models import Batch  # noqa: F401
 from src.config import settings
 from src.database import Base
 from src.environment.models import EnvironmentData  # noqa: F401
 from src.feeding.models import FeedingRecord, GrowthRecord  # noqa: F401
 from src.pools.models import Pool  # noqa: F401
+from src.rag.models import KnowledgeChunk, KnowledgeDoc  # noqa: F401
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.database_url)

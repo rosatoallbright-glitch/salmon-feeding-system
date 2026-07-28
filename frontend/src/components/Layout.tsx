@@ -1,5 +1,6 @@
 import {
   Bell,
+  BookOpen,
   ClipboardList,
   Fish,
   LayoutDashboard,
@@ -8,6 +9,7 @@ import {
   Settings,
   Shield,
   TrendingUp,
+  UserCog,
   Waves,
 } from 'lucide-react';
 import { Avatar, Badge, Layout as AntLayout, Menu, Typography } from 'antd';
@@ -37,6 +39,22 @@ const opsNav: NavItem[] = [
   { key: '/alert-rules', label: '告警规则', icon: <Shield size={16} /> },
   { key: '/settings/simulator', label: '模拟器', icon: <Settings size={16} /> },
   { key: '/settings/wechat', label: '企微配置', icon: <MessageSquare size={16} /> },
+  { key: '/settings/users', label: '用户管理', icon: <UserCog size={16} /> },
+];
+
+const analyticsNav: NavItem[] = [
+  { key: '/analytics/fcr', label: 'FCR 分析', icon: <TrendingUp size={16} /> },
+  { key: '/analytics/growth', label: '生长曲线', icon: <TrendingUp size={16} /> },
+  { key: '/analytics/efficiency', label: '投喂效率', icon: <TrendingUp size={16} /> },
+];
+
+const knowledgeNav: NavItem[] = [
+  { key: '/qa', label: 'AI 问答', icon: <MessageSquare size={16} /> },
+  { key: '/knowledge', label: '知识库', icon: <BookOpen size={16} /> },
+];
+
+const batchNav: NavItem[] = [
+  { key: '/batches', label: '批次管理', icon: <ClipboardList size={16} /> },
 ];
 
 function useClock() {
@@ -73,6 +91,36 @@ export default function Layout() {
     },
     {
       type: 'group' as const,
+      label: '数据分析',
+      key: 'analytics',
+      children: analyticsNav.map((item) => ({
+        key: item.key,
+        icon: item.icon,
+        label: <Link to={item.key}>{item.label}</Link>,
+      })),
+    },
+    {
+      type: 'group' as const,
+      label: '知识问答',
+      key: 'knowledge',
+      children: knowledgeNav.map((item) => ({
+        key: item.key,
+        icon: item.icon,
+        label: <Link to={item.key}>{item.label}</Link>,
+      })),
+    },
+    {
+      type: 'group' as const,
+      label: '养殖管理',
+      key: 'batches',
+      children: batchNav.map((item) => ({
+        key: item.key,
+        icon: item.icon,
+        label: <Link to={item.key}>{item.label}</Link>,
+      })),
+    },
+    {
+      type: 'group' as const,
       label: '运维',
       key: 'ops',
       children: opsNav.map((item) => ({
@@ -91,7 +139,7 @@ export default function Layout() {
   ];
 
   return (
-    <AntLayout style={{ minHeight: '100vh' }}>
+    <AntLayout style={{ height: '100vh', overflow: 'hidden' }}>
       <Sider
         width={240}
         style={{
@@ -141,7 +189,14 @@ export default function Layout() {
           selectedKeys={[pathname]}
           defaultOpenKeys={['main', 'ops']}
           items={menuItems}
-          style={{ flex: 1, borderRight: 0, background: 'transparent', paddingTop: 8 }}
+          style={{
+            flex: 1,
+            borderRight: 0,
+            background: 'transparent',
+            paddingTop: 8,
+            overflowY: 'auto',
+            overflowX: 'hidden',
+          }}
         />
 
         <div
@@ -182,7 +237,7 @@ export default function Layout() {
         </div>
       </Sider>
 
-      <AntLayout>
+      <AntLayout style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
         <Header
           style={{
             display: 'flex',
@@ -205,7 +260,9 @@ export default function Layout() {
           </Badge>
         </Header>
 
-        <Content style={{ padding: 24, overflow: 'auto' }}>
+        <Content
+          style={{ padding: 24, overflow: 'auto', flex: 1, minHeight: 0, boxSizing: 'border-box' }}
+        >
           <Outlet />
         </Content>
       </AntLayout>

@@ -1,4 +1,4 @@
-"""认证业务逻辑：bcrypt 密码哈希 + JWT 签发/验证 + 用户认证。"""
+"""认证业务逻辑：bcrypt 密码哈希 + JWT 签发/验证 + 用户认证 + 注册。"""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import settings
-from ..shared.errors import UnauthorizedError
+from ..shared.errors import NotFoundError, UnauthorizedError, ValidationError
 from .models import User
 
 
@@ -27,7 +27,12 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-def _create_token(user_id: str, token_type: str, expires_delta: timedelta, extra: dict[str, Any] | None = None) -> str:
+def _create_token(
+    user_id: str,
+    token_type: str,
+    expires_delta: timedelta,
+    extra: dict[str, Any] | None = None,
+) -> str:
     payload = {
         "sub": user_id,
         "type": token_type,
@@ -58,7 +63,9 @@ def create_refresh_token(user_id: str) -> str:
 
 def decode_token(token: str, expected_type: str = "access") -> dict[str, Any]:
     try:
-        payload = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+        payload = jwt.decode(
+            token, settings.jwt_secret, algorithms=[settings.jwt_algorithm]
+        )
     except jwt.ExpiredSignatureError as error:
         raise UnauthorizedError("Token 已过期") from error
     except jwt.InvalidTokenError as error:
@@ -86,3 +93,56 @@ async def authenticate_user(db: AsyncSession, username: str, password: str) -> U
 async def get_user_by_id(db: AsyncSession, user_id: str) -> User | None:
     result = await db.execute(select(User).where(User.id == user_id))
     return result.scalar_one_or_none()
+
+
+# ── 注册（开放注册，默认技术员） ──
+
+
+async def register_user(
+    db: AsyncSession, username: str, password: str, display_name: str
+) -> User:
+    existing = await db.execute(select(User).where(User.username == username))
+    if existing.scalar_one_or_none() is not None:
+        raise ValidationError("用户名已存在")
+
+    user = User(
+        username=username,
+        password_hash=hash_password(password),
+        role="technician",
+        display_name=display_name,
+        is_active=True,
+    )
+    db.add(user)
+    await db.commit()
+    await db.refresh(user)
+    return user
+
+
+# ── 用户管理 ──
+
+
+async def get_all_users(db: AsyncSession) -> list[User]:
+    result = await db.execute(select(User).order_by(User.created_at.desc()))
+    return list(result.scalars().all())
+
+
+async def update_user_role(db: AsyncSession, user_id: str, role: str) -> User:
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    if user is None:
+        raise NotFoundError("用户", user_id)
+    user.role = role
+    await db.commit()
+    await db.refresh(user)
+    return user
+
+
+async def update_user_active(db: AsyncSession, user_id: str, is_active: bool) -> User:
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    if user is None:
+        raise NotFoundError("用户", user_id)
+    user.is_active = is_active
+    await db.commit()
+    await db.refresh(user)
+    return user

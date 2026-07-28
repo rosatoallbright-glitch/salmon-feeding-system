@@ -1,7 +1,7 @@
 import { Button, Form, Input, Typography } from 'antd';
 import { Fish } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 import { useAuth } from '../hooks/use-auth';
 import { ApiError, NetworkError } from '../types';
@@ -86,14 +86,14 @@ export default function Login() {
                   width: 20,
                   height: 20,
                   borderRadius: '50%',
-                background: 'rgba(22, 100, 255, 0.15)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-              }}
-            >
-              <span style={{ color: '#1664ff', fontSize: 12 }}>✓</span>
+                  background: 'rgba(22, 100, 255, 0.15)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <span style={{ color: '#1664ff', fontSize: 12 }}>✓</span>
               </div>
               <Typography.Text style={{ color: '#94a3b8', fontSize: 14 }}>{text}</Typography.Text>
             </div>
@@ -128,7 +128,10 @@ export default function Login() {
             <Form.Item
               label="用户名"
               name="username"
-              rules={[{ required: true, message: '请输入用户名' }, { min: 2, max: 50 }]}
+              rules={[
+                { required: true, message: '请输入用户名' },
+                { min: 2, max: 50 },
+              ]}
             >
               <Input autoComplete="username" placeholder="输入用户名" />
             </Form.Item>
@@ -136,16 +139,16 @@ export default function Login() {
             <Form.Item
               label="密码"
               name="password"
-              rules={[{ required: true, message: '请输入密码' }, { min: 6, max: 100 }]}
+              rules={[
+                { required: true, message: '请输入密码' },
+                { min: 6, max: 100 },
+              ]}
             >
               <Input.Password autoComplete="current-password" placeholder="输入密码" />
             </Form.Item>
 
             {error && (
-              <Typography.Paragraph
-                type="danger"
-                style={{ margin: '0 0 16px', fontSize: 13 }}
-              >
+              <Typography.Paragraph type="danger" style={{ margin: '0 0 16px', fontSize: 13 }}>
                 {error}
               </Typography.Paragraph>
             )}
@@ -163,6 +166,14 @@ export default function Login() {
           >
             开发管理员：admin / admin123
           </Typography.Text>
+
+          <div style={{ textAlign: 'center', marginTop: 12 }}>
+            <Link to="/register">
+              <Typography.Text style={{ fontSize: 13, color: '#1664ff' }}>
+                注册新账号
+              </Typography.Text>
+            </Link>
+          </div>
         </div>
       </div>
     </div>

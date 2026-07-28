@@ -6,7 +6,7 @@ from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database import get_db
-from ..shared.errors import UnauthorizedError
+from ..shared.errors import ForbiddenError, UnauthorizedError
 from .models import User
 from .service import decode_token, get_user_by_id
 
@@ -34,3 +34,9 @@ async def get_current_user(
     if not user.is_active:
         raise UnauthorizedError("该账户已被禁用")
     return user
+
+
+async def require_admin(current_user: User = Depends(get_current_user)) -> User:
+    if current_user.role != "admin":
+        raise ForbiddenError("仅管理员可执行此操作")
+    return current_user

@@ -8,19 +8,24 @@ from fastapi import FastAPI
 
 from .alert.router import alert_router, rule_router
 from .alert.ws import ws_alerts_endpoint
+from .analytics.router import router as analytics_router
 from .auth.router import router as auth_router
+from .batches.router import router as batches_router
 from .config import settings
 from .database import check_db
 from .environment.router import router as environment_router
 from .feeding.router import growth_router
 from .feeding.router import router as feeding_router
 from .pools.router import router as pools_router
+from .rag.router import knowledge_router, qa_router
 from .shared.logging import configure_logging, logger
 from .shared.middleware import (
     ErrorHandlerMiddleware,
     RequestContextMiddleware,
     add_cors,
 )
+from .shared.rate_limit import RateLimitMiddleware
+from .shared.security_headers import SecurityHeadersMiddleware
 from .simulator.router import router as simulator_router
 from .simulator.service import lifespan as sim_lifespan
 
@@ -50,6 +55,8 @@ app = FastAPI(
 
 app.add_middleware(RequestContextMiddleware)
 app.add_middleware(ErrorHandlerMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(RateLimitMiddleware)
 add_cors(app)
 
 
@@ -75,6 +82,10 @@ app.include_router(growth_router)
 app.include_router(simulator_router)
 app.include_router(alert_router)
 app.include_router(rule_router)
+app.include_router(analytics_router)
+app.include_router(batches_router)
+app.include_router(qa_router)
+app.include_router(knowledge_router)
 
 # WebSocket 端点
 app.websocket("/ws/alerts")(ws_alerts_endpoint)

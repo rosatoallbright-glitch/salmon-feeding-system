@@ -65,8 +65,9 @@ def _env_sine(hour: float) -> dict[str, float]:
 
 def _approx_feeding_kg(avg_weight: float, fish_count: int, temp: float) -> float:
     """简易投喂量估算：Azevedo 基础模型 × 尾数 / 1000。"""
+    w = float(avg_weight)
     try:
-        fi = 0.006 * (avg_weight**0.80) * math.exp(0.287 * temp - 0.012 * temp * temp)
+        fi = 0.006 * (w**0.80) * math.exp(0.287 * temp - 0.012 * temp * temp)
     except (OverflowError, ValueError):
         return 0.0
     return max(0.0, fi * fish_count / 1000)
@@ -139,7 +140,7 @@ async def generate_seed_data(db: AsyncSession) -> dict[str, object]:
             avg_hours = [(h + random.uniform(0, 2)) for h in [8, 12, 16, 20]]
             selected = random.sample(avg_hours, min(num_records, len(avg_hours)))
 
-            w = pool.current_avg_weight or 500
+            w = float(pool.current_avg_weight or 500)
             n = pool.stocking_count or 5000
 
             for h in selected:
@@ -177,8 +178,8 @@ async def generate_seed_data(db: AsyncSession) -> dict[str, object]:
                 feed_count += 1
 
         # 生长记录（每周一次）
-        start_weight = pool.initial_avg_weight or 30
-        end_weight = pool.current_avg_weight or start_weight
+        start_weight = float(pool.initial_avg_weight or 30)
+        end_weight = float(pool.current_avg_weight or start_weight)
         for wk in range(_DAYS_HISTORY // 7 + 1):
             record_date = (now - timedelta(weeks=wk)).date()
             progress = 1 - wk / (_DAYS_HISTORY // 7 + 1)

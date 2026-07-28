@@ -6,7 +6,7 @@ from datetime import date, datetime
 from enum import StrEnum
 from uuid import UUID
 
-from sqlalchemy import Date, Integer, Numeric, String, text
+from sqlalchemy import Date, ForeignKey, Integer, Numeric, String, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..database import Base
@@ -28,7 +28,9 @@ class Pool(Base):
     )
     name: Mapped[str] = mapped_column(String(50), unique=True, index=True)
     zone: Mapped[str] = mapped_column(String(50), server_default=text("'A区'"))
-    fish_species: Mapped[str] = mapped_column(String(50), server_default=text("'大西洋鲑'"))
+    fish_species: Mapped[str] = mapped_column(
+        String(50), server_default=text("'大西洋鲑'")
+    )
     stocking_date: Mapped[date] = mapped_column(Date)
     stocking_count: Mapped[int] = mapped_column(Integer)
     initial_avg_weight: Mapped[float] = mapped_column(Numeric(8, 2))
@@ -41,9 +43,13 @@ class Pool(Base):
     created_at: Mapped[datetime] = mapped_column(
         server_default=text("now()"),
     )
+    batch_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("batches.id", ondelete="SET NULL"), nullable=True
+    )
 
     def to_response(self) -> "PoolResponse":
         from .schemas import PoolResponse
+
         return PoolResponse(
             id=str(self.id),
             name=self.name,

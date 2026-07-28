@@ -119,13 +119,41 @@ export const apiClient = {
   delete<T>(path: string): Promise<T> {
     return doFetch<T>(path, { method: 'DELETE' });
   },
+  patch<T>(path: string, data: unknown): Promise<T> {
+    return doFetch<T>(path, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+  },
   login(username: string, password: string): Promise<TokenResponse> {
     return apiClient.post<TokenResponse>('/auth/login', { username, password }).then((data) => {
       setTokens(data.access_token, data.refresh_token);
       return data;
     });
   },
+  register(data: {
+    username: string;
+    password: string;
+    display_name: string;
+  }): Promise<TokenResponse> {
+    return apiClient.post<TokenResponse>('/auth/register', data).then((res) => {
+      setTokens(res.access_token, res.refresh_token);
+      return res;
+    });
+  },
   getMe(): Promise<User> {
     return apiClient.get<User>('/auth/me');
+  },
+  getUsers() {
+    return apiClient.get<import('../types').UserManage[]>('/auth/users');
+  },
+  updateUserRole(id: string, role: string) {
+    return apiClient.patch<import('../types').UserManage>(`/auth/users/${id}/role`, { role });
+  },
+  updateUserActive(id: string, is_active: boolean) {
+    return apiClient.patch<import('../types').UserManage>(`/auth/users/${id}/active`, {
+      is_active,
+    });
   },
 };
