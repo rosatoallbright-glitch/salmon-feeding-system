@@ -9,16 +9,16 @@
 | M1 基础框架 | 工程骨架、配置、异步数据库、中间件、Alembic 迁移、JWT 双 Token 认证 | ✅ 已完成 |
 | M2 核心投喂 | 养殖池 CRUD、投喂计算引擎、环境模拟器、实时看板、仪表盘 | ✅ 已完成 |
 | M3 告警与企微 | 规则引擎 + 企微 Webhook + WebSocket + 企微 AI 机器人 | ✅ 已完成 |
-| M4 数据分析 | FCR、生长曲线、Web 端 RAG 知识问答 | ⏳ 计划中 |
-| M5 生产部署 | RBAC、性能优化、上线 | ⏳ 计划中 |
+| M4 数据分析与 RAG | FCR 引擎、生长曲线、投喂效率分析、批次管理、pgvector RAG 知识问答 | ✅ 已完成 |
+| M5 生产部署 | 用户注册、用户管理后台、Caddy 反代 + HTTPS、Nginx 生产镜像、安全加固 | ✅ 已完成 |
 
 ## 技术栈
 
 | 层级 | 技术 |
 |------|------|
 | 后端 | FastAPI 0.115+ · SQLAlchemy 2.0 async · Alembic · PyJWT + bcrypt · structlog · httpx |
-| 数据库 | PostgreSQL 16 + TimescaleDB 2.16（时序超表） |
-| 前端 | React 18 · Vite 6 · Ant Design v6 · Recharts · TanStack React Query 5 |
+| 数据库 | PostgreSQL 16 + TimescaleDB 2.16（时序超表） + pgvector（RAG 向量检索） |
+| 前端 | React 18 · Vite 6 · Ant Design v6 · Recharts · TanStack React Query 5 · Tailwind CSS 4 |
 | 实时 | WebSocket（告警推送） |
 | 容器 | Docker + Docker Compose · Python 3.11 · pnpm 11 |
 
@@ -38,23 +38,29 @@ salmon-feeding-system/
 │   │   ├── feeding/             # 投喂计算引擎 + 投喂/生长记录
 │   │   ├── simulator/           # 环境模拟器（昼夜节律 + 异常注入）
 │   │   ├── alert/               # 告警（规则引擎 + 企微 + WebSocket）
+│   │   ├── analytics/           # 数据分析（FCR / 生长 / 效率 纯函数引擎）
+│   │   ├── batches/             # 批次管理（CRUD + 收获锁定）
+│   │   ├── rag/                 # RAG 知识问答（分块 → Embedding → pgvector 检索 → DeepSeek 流式生成）
 │   │   └── shared/              # errors / logging / middleware
-│   ├── migrations/              # Alembic 迁移（0001→0003）
+│   ├── migrations/              # Alembic 迁移（0001→0004）
 │   ├── tests/
 │   └── Dockerfile
 ├── frontend/
 │   ├── src/
 │   │   ├── lib/api-client.ts    # fetch 封装 + JWT + 401 自动刷新
-│   │   ├── hooks/               # use-auth / use-pools / use-feeding / use-alerts / use-websocket 等
-│   │   ├── components/          # Layout / ProtectedRoute / ui.tsx（antd 封装）/ EnvChart
-│   │   ├── pages/               # Dashboard / PoolList / PoolDetail / FeedingCalculator / Alerts / AlertRules 等
+│   │   ├── hooks/               # use-auth / use-pools / use-feeding / use-alerts / use-analytics / use-batches 等
+│   │   ├── components/          # Layout（响应式侧栏 + 移动端抽屉）/ ProtectedRoute / ui.tsx / EnvChart
+│   │   ├── pages/               # Dashboard / PoolList / PoolDetail / FeedingCalculator / Alerts / AlertRules / Analytics / AiQa / KnowledgeBase / BatchManagement 等
 │   │   └── types/               # 完整 TypeScript 类型定义
-│   └── Dockerfile
+│   ├── Dockerfile               # 开发环境（Vite dev server）
+│   └── Dockerfile.prod          # 生产环境（多阶段构建 → nginx 静态站）
 ├── data/                        # 养殖领域数据集（知识库 + 历史数据）
-├── docker-compose.yml           # postgres + backend + frontend
+├── docker-compose.yml           # postgres + backend + frontend（开发）
+├── docker-compose.prod.yml      # 生产编排（含 Caddy + nginx frontend）
+├── Caddyfile                    # 反代 /api → backend，/ → frontend，自动 HTTPS
 ├── .github/workflows/ci.yml     # CI：pytest + pnpm build
 ├── .env.example
-└── *.md                         # PRD / 评审 / 任务拆解 / M1~M3 文档
+└── *.md                         # PRD / 评审 / 任务拆解 / M1~M5 文档
 ```
 
 ## 快速开始
@@ -141,6 +147,28 @@ curl -s http://localhost:8000/api/alerts \
 - WebSocket `/ws/alerts`（告警创建/状态变更实时广播）
 - 前端自动重连 + 心跳 + Token 鉴权
 
+### 数据分析（M4）
+- FCR 引擎：饲料转化率计算 + 趋势分析
+- 生长曲线：基于称重记录的体重增长可视化
+- 投喂效率：偏差率分析与异常识别
+- 批次管理：养殖批次 CRUD + 收获锁定
+
+### RAG 知识问答（M4）
+- 文档分块 → Ollama `bge-m3` Embedding（1024 维）→ pgvector 向量检索
+- DeepSeek Chat API 流式生成回答（SSE）
+- 知识库管理：上传 / 删除 / 列表
+
+### 生产部署（M5）
+- Caddy 反向代理 + 自动 HTTPS（Let's Encrypt）
+- 前端多阶段构建 → nginx 静态站（gzip + SPA fallback）
+- 用户注册（邀请码）+ 用户管理后台（角色 / 启停）
+- 路由懒加载 + 生产 compose 编排
+
+### 响应式 UI
+- 左侧导航栏滚动（菜单超出视口时独立滚动，顶底固定）
+- 移动端适配（768px 以下侧栏改抽屉式 Drawer，路由切换自动收起）
+- 通用表格横向滚动（窄屏不撑破布局）
+
 ## 环境变量
 
 完整清单见 `.env.example`。关键变量：
@@ -153,6 +181,10 @@ curl -s http://localhost:8000/api/alerts \
 | `SIMULATOR_AUTOSTART` | — | false | 启动时自动开启模拟 |
 | `SEED_ON_STARTUP` | — | false | 启动时自动生成种子 |
 | `WECHAT_WEBHOOK_URL` | — | — | 企微群机器人 Webhook |
+| `LLM_API_KEY` | — | — | DeepSeek Chat API Key（RAG 问答，未配置时优雅降级） |
+| `LLM_BASE_URL` | — | `https://api.deepseek.com` | LLM API 地址 |
+| `EMBEDDING_BASE_URL` | — | `http://host.docker.internal:11434/v1` | Ollama Embedding 地址 |
+| `EMBEDDING_MODEL` | — | `bge-m3` | Ollama Embedding 模型名 |
 
 ## 本地开发
 
@@ -176,11 +208,11 @@ cd frontend && pnpm install && pnpm dev
 # Vite 代理 /api/* → http://localhost:8000
 ```
 
-## API 端点汇总（M3 累计 30+）
+## API 端点汇总（M5 累计 45+）
 
 | 模块 | 端点 |
 |------|------|
-| auth | `POST /api/auth/login` `/refresh` `GET /me` |
+| auth | `POST /api/auth/login` `/refresh` `GET /me` `POST /register` |
 | pools | `GET/POST /api/pools` `GET/PUT/DELETE /api/pools/{id}` |
 | environment | `GET /environment/current` `/history` `POST /ingest` |
 | feeding | `POST /feeding/calculate` `GET/POST /feeding/records` |
@@ -188,6 +220,11 @@ cd frontend && pnpm install && pnpm dev
 | simulator | `POST /simulator/start` `/stop` `/seed` `/inject` `/inject/clear` `GET /status` |
 | alerts | `GET /api/alerts` `/summary` `/{id}` `POST /{id}/ack` `/recover` `/test-wechat` `/daily-report` |
 | rules | `GET/POST /api/alert-rules` `PUT /{id}` `POST /{id}/toggle` |
+| analytics | `GET /api/analytics/fcr` `/fcr-trend` `/growth` `/efficiency` `/summary` |
+| batches | `GET/POST /api/batches` `PUT /{id}` `POST /{id}/harvest` `GET /{id}/summary` |
+| qa | `POST /api/qa/ask`（SSE） `POST /api/qa/feedback` |
+| knowledge | `GET /api/knowledge` `POST /upload` `DELETE /{id}` |
+| users | `GET /api/users` `PATCH /{id}/role` `PATCH /{id}/active` |
 | WS | `/ws/alerts` |
 
 ## 文档导航
@@ -201,6 +238,8 @@ cd frontend && pnpm install && pnpm dev
 | `M1-基础框架开发文档.md` / `M1-完成报告.md` / `M1-测试文档.md` | M1 文档 |
 | `M2-核心投喂开发文档.md` / `M2-完成报告.md` / `M2-测试文档.md` | M2 文档 |
 | `M3-告警与企微开发文档.md` / `M3-完成报告.md` / `M3-测试文档.md` | M3 文档 |
+| `M4-数据分析与RAG开发文档.md` / `M4-完成报告.md` / `M4-测试文档.md` | M4 文档 |
+| `M5-打磨上线开发文档.md` / `M5-完成报告.md` | M5 文档 |
 
 ## 许可
 
