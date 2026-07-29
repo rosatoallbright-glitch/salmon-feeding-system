@@ -207,7 +207,7 @@ export default function Alerts() {
   ];
 
   return (
-    <Space direction="vertical" size="large" style={{ width: '100%' }}>
+    <Space orientation="vertical" size="large" style={{ width: '100%' }}>
       <div>
         <Typography.Text type="secondary">运维</Typography.Text>
         <Typography.Title level={3} style={{ margin: 0 }}>
@@ -217,7 +217,7 @@ export default function Alerts() {
       </div>
 
       <SectionCard>
-        <Space direction="vertical" style={{ width: '100%' }} size="middle">
+        <Space orientation="vertical" style={{ width: '100%' }} size="middle">
           <Row gutter={[12, 12]} align="middle">
             <Col>
               <Typography.Text type="secondary">筛选：</Typography.Text>

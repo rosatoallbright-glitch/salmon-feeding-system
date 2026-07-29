@@ -93,7 +93,7 @@ export default function FeedingCalculator() {
   }));
 
   return (
-    <Space direction="vertical" size="large" style={{ width: '100%' }}>
+    <Space orientation="vertical" size="large" style={{ width: '100%' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
           <Typography.Text type="secondary">智能投喂</Typography.Text>
@@ -107,7 +107,7 @@ export default function FeedingCalculator() {
       <Row gutter={[16, 16]}>
         <Col xs={24} lg={10}>
           <SectionCard title="投喂参数" sub="输入当前养殖环境数据">
-            <Space direction="vertical" size="middle" style={{ width: '100%', padding: '8px 0' }}>
+            <Space orientation="vertical" size="middle" style={{ width: '100%', padding: '8px 0' }}>
               <div>
                 <Typography.Text style={{ display: 'block', marginBottom: 6 }}>
                   养殖池
@@ -185,7 +185,7 @@ export default function FeedingCalculator() {
         </Col>
 
         <Col xs={24} lg={14}>
-          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
             {!result && !calculate.isPending && (
               <Card variant="borderless" style={{ textAlign: 'center', padding: 48 }}>
                 <Calculator size={40} color="#cbd5e1" />
@@ -202,7 +202,7 @@ export default function FeedingCalculator() {
                     title="今日建议投喂量"
                     value={Math.round(result.daily_amount_kg * 100) / 100}
                     suffix="kg / 天"
-                    valueStyle={{ fontSize: 36, fontWeight: 600, color: '#1664ff' }}
+                    styles={{ content: { fontSize: 36, fontWeight: 600, color: '#1664ff' } }}
                   />
                 </Card>
 
@@ -292,7 +292,7 @@ export default function FeedingCalculator() {
                 )}
 
                 <Card variant="borderless" title="记录投喂">
-                  <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+                  <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
                     <InputNumber
                       value={actualAmount ?? result.daily_amount_kg}
                       onChange={(v) => setActualAmount(v ?? undefined)}

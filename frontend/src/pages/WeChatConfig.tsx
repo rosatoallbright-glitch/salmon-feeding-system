@@ -55,7 +55,7 @@ export default function WeChatConfig() {
   };
 
   return (
-    <Space direction="vertical" size="large" style={{ width: '100%' }}>
+    <Space orientation="vertical" size="large" style={{ width: '100%' }}>
       <div>
         <Typography.Text type="secondary">运维</Typography.Text>
         <Typography.Title level={3} style={{ margin: 0 }}>
@@ -65,7 +65,7 @@ export default function WeChatConfig() {
       </div>
 
       <SectionCard title="群机器人 Webhook 推送" sub="单向推送告警/恢复/日报消息">
-        <Space direction="vertical" style={{ width: '100%' }} size="middle">
+        <Space orientation="vertical" style={{ width: '100%' }} size="middle">
           <div>
             <Typography.Text type="secondary">
               Webhook URL（从企业微信群机器人获取）

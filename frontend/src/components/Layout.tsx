@@ -13,13 +13,13 @@ import {
   UserCog,
   Waves,
 } from 'lucide-react';
-import { Avatar, Badge, Button, Drawer, Grid, Layout as AntLayout, Menu, Typography } from 'antd';
+import { Avatar, Badge, Button, Drawer, Layout as AntLayout, Menu, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 
 import { useAuth } from '../hooks/use-auth';
 
-const { Sider, Header, Content } = AntLayout;
+const { Header, Content } = AntLayout;
 
 interface NavItem {
   key: string;
@@ -67,15 +67,28 @@ function useClock() {
   return now;
 }
 
-const { useBreakpoint } = Grid;
+function useIsMobile() {
+  const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 768px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 768px)');
+    const handler = (e: MediaQueryListEvent) => setIsMobile(e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
+  return isMobile;
+}
 
 export default function Layout() {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
   const now = useClock();
-  const screens = useBreakpoint();
-  const isMobile = !screens.lg;
+  const isMobile = useIsMobile();
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  // 路由切换后自动收起移动端抽屉
+  useEffect(() => {
+    setDrawerOpen(false);
+  }, [pathname]);
   const initial = user?.display_name?.charAt(0) ?? '用';
   const dateStr = now.toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' });
   const timeStr = now.toLocaleTimeString('zh-CN', {
@@ -234,33 +247,41 @@ export default function Layout() {
   );
 
   return (
-    <AntLayout style={{ height: '100vh', overflow: 'hidden' }}>
+    <AntLayout hasSider style={{ height: '100vh', overflow: 'hidden' }}>
       {!isMobile && (
-        <Sider
-          width={240}
+        <div
           style={{
+            width: 240,
+            flexShrink: 0,
             background: '#fcfdfe',
             borderRight: '1px solid #eaedf1',
+            display: 'flex',
+            flexDirection: 'column',
+            height: '100%',
             overflow: 'hidden',
           }}
         >
-          <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-            {siderContent}
-          </div>
-        </Sider>
+          {siderContent}
+        </div>
       )}
 
       <Drawer
         placement="left"
         open={isMobile && drawerOpen}
         onClose={() => setDrawerOpen(false)}
-        width={240}
-        styles={{ body: { padding: 0, background: '#fcfdfe' } }}
+        size={260}
+        styles={{
+          body: {
+            padding: 0,
+            background: '#fcfdfe',
+            display: 'flex',
+            flexDirection: 'column',
+            height: '100%',
+          },
+        }}
         closable={false}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-          {siderContent}
-        </div>
+        {siderContent}
       </Drawer>
 
       <AntLayout style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>

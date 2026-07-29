@@ -115,7 +115,7 @@ export default function SimulatorConfig() {
   };
 
   return (
-    <Space direction="vertical" size="large" style={{ width: '100%' }}>
+    <Space orientation="vertical" size="large" style={{ width: '100%' }}>
       <div>
         <Typography.Text type="secondary">运维</Typography.Text>
         <Typography.Title level={3} style={{ margin: 0 }}>
@@ -183,7 +183,7 @@ export default function SimulatorConfig() {
       </Row>
 
       <SectionCard title="异常注入（M3 演示用）" sub="覆盖下一条模拟数据，供 M3 告警规则引擎消费">
-        <Space direction="vertical" style={{ width: '100%' }}>
+        <Space orientation="vertical" style={{ width: '100%' }}>
           <Space wrap>
             <Typography.Text>池 ID：</Typography.Text>
             <Select

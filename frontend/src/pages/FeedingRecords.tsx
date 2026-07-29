@@ -114,7 +114,7 @@ export default function FeedingRecords() {
   ];
 
   return (
-    <Space direction="vertical" size="large" style={{ width: '100%' }}>
+    <Space orientation="vertical" size="large" style={{ width: '100%' }}>
       <div>
         <Typography.Text type="secondary">记录</Typography.Text>
         <Typography.Title level={3} style={{ margin: 0 }}>

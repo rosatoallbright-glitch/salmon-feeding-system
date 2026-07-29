@@ -188,7 +188,7 @@ export default function AlertRules() {
   ];
 
   return (
-    <Space direction="vertical" size="large" style={{ width: '100%' }}>
+    <Space orientation="vertical" size="large" style={{ width: '100%' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <div>
           <Typography.Text type="secondary">运维</Typography.Text>
@@ -219,7 +219,7 @@ export default function AlertRules() {
         onCancel={() => setEditRule(null)}
         confirmLoading={updateMut.isPending}
       >
-        <Space direction="vertical" style={{ width: '100%' }}>
+        <Space orientation="vertical" style={{ width: '100%' }}>
           <div>
             <Typography.Text type="secondary">阈值</Typography.Text>
             <InputNumber
@@ -256,7 +256,7 @@ export default function AlertRules() {
         onCancel={() => setShowCreate(false)}
         confirmLoading={createMut.isPending}
       >
-        <Space direction="vertical" style={{ width: '100%' }}>
+        <Space orientation="vertical" style={{ width: '100%' }}>
           <Input
             placeholder="代码（如 R-PH-LOW）"
             value={newCode}

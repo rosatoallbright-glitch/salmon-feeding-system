@@ -155,7 +155,7 @@ export default function PoolDetail() {
   ];
 
   return (
-    <Space direction="vertical" size="large" style={{ width: '100%' }}>
+    <Space orientation="vertical" size="large" style={{ width: '100%' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <Space>
           <Link to="/pools">
@@ -215,8 +215,11 @@ export default function PoolDetail() {
               value={currentEnv?.temperature ?? '-'}
               suffix="°C"
               prefix={<Thermometer size={18} color={tempSt === 'good' ? '#2a814b' : '#bd7e00'} />}
-              valueStyle={{
-                color: tempSt === 'good' ? '#2a814b' : tempSt === 'danger' ? '#d7312a' : '#bd7e00',
+              styles={{
+                content: {
+                  color:
+                    tempSt === 'good' ? '#2a814b' : tempSt === 'danger' ? '#d7312a' : '#bd7e00',
+                },
               }}
               loading={envLoading}
             />
@@ -229,8 +232,10 @@ export default function PoolDetail() {
               value={currentEnv?.dissolved_oxygen ?? '-'}
               suffix="mg/L"
               prefix={<Droplets size={18} color={doSt === 'good' ? '#1664ff' : '#bd7e00'} />}
-              valueStyle={{
-                color: doSt === 'good' ? '#1664ff' : doSt === 'danger' ? '#d7312a' : '#bd7e00',
+              styles={{
+                content: {
+                  color: doSt === 'good' ? '#1664ff' : doSt === 'danger' ? '#d7312a' : '#bd7e00',
+                },
               }}
               loading={envLoading}
             />
@@ -305,7 +310,7 @@ export default function PoolDetail() {
               </span>
             ),
             children: (
-              <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+              <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
                 <Button type="primary" icon={<Plus size={14} />} onClick={openGrowthModal}>
                   新增称重记录
                 </Button>

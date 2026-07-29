@@ -212,7 +212,7 @@ export default function Dashboard() {
   }));
 
   return (
-    <Space direction="vertical" size="large" style={{ width: '100%' }}>
+    <Space orientation="vertical" size="large" style={{ width: '100%' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
           <Typography.Text type="secondary">运行概览</Typography.Text>
@@ -282,8 +282,10 @@ export default function Dashboard() {
                   <Bell size={18} color="#737a87" />
                 )
               }
-              valueStyle={{
-                color: (alertSummary?.total_active ?? 0) > 0 ? '#d7312a' : undefined,
+              styles={{
+                content: {
+                  color: (alertSummary?.total_active ?? 0) > 0 ? '#d7312a' : undefined,
+                },
               }}
             />
             {alertSummary && alertSummary.total_active > 0 && (

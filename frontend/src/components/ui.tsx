@@ -28,7 +28,7 @@ export function StatCard({
         value={value}
         prefix={prefix}
         suffix={unit}
-        valueStyle={{ fontSize: 28, fontWeight: 600, ...valueStyle }}
+        styles={{ content: { fontSize: 28, fontWeight: 600, ...valueStyle } }}
       />
     </Card>
   );
@@ -117,6 +117,7 @@ export function DataTable<T>({
       dataSource={data}
       rowKey={rowKey}
       loading={loading}
+      scroll={{ x: 'max-content' }}
       pagination={{ pageSize: 10, showSizeChanger: true, showTotal: (t) => `共 ${t} 条` }}
       locale={{ emptyText: <Empty description={emptyText} /> }}
       size="middle"
@@ -125,18 +126,12 @@ export function DataTable<T>({
 }
 
 /* —— EmptyState 空状态 —— */
-export function EmptyState({
-  title,
-  description,
-}: {
-  title: string;
-  description?: string;
-}) {
-  return <Empty description={title} >
-    {description && (
-      <Typography.Text type="secondary">{description}</Typography.Text>
-    )}
-  </Empty>;
+export function EmptyState({ title, description }: { title: string; description?: string }) {
+  return (
+    <Empty description={title}>
+      {description && <Typography.Text type="secondary">{description}</Typography.Text>}
+    </Empty>
+  );
 }
 
 /* —— 辅助：状态→中文 —— */
