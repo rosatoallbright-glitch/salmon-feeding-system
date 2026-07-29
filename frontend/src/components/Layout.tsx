@@ -244,7 +244,9 @@ export default function Layout() {
             overflow: 'hidden',
           }}
         >
-          {siderContent}
+          <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+            {siderContent}
+          </div>
         </Sider>
       )}
 
@@ -256,7 +258,9 @@ export default function Layout() {
         styles={{ body: { padding: 0, background: '#fcfdfe' } }}
         closable={false}
       >
-        {siderContent}
+        <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+          {siderContent}
+        </div>
       </Drawer>
 
       <AntLayout style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
