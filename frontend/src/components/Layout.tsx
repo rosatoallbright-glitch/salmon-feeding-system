@@ -5,6 +5,7 @@ import {
   Fish,
   LayoutDashboard,
   LogOut,
+  Menu as MenuIcon,
   MessageSquare,
   Settings,
   Shield,
@@ -12,7 +13,7 @@ import {
   UserCog,
   Waves,
 } from 'lucide-react';
-import { Avatar, Badge, Layout as AntLayout, Menu, Typography } from 'antd';
+import { Avatar, Badge, Button, Drawer, Grid, Layout as AntLayout, Menu, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 
@@ -66,10 +67,15 @@ function useClock() {
   return now;
 }
 
+const { useBreakpoint } = Grid;
+
 export default function Layout() {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
   const now = useClock();
+  const screens = useBreakpoint();
+  const isMobile = !screens.lg;
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const initial = user?.display_name?.charAt(0) ?? '用';
   const dateStr = now.toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' });
   const timeStr = now.toLocaleTimeString('zh-CN', {
@@ -138,115 +144,134 @@ export default function Layout() {
     },
   ];
 
-  return (
-    <AntLayout style={{ height: '100vh', overflow: 'hidden' }}>
-      <Sider
-        width={240}
+  const siderContent = (
+    <>
+      <div
         style={{
-          background: '#fcfdfe',
-          borderRight: '1px solid #eaedf1',
           display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
+          alignItems: 'center',
+          gap: 10,
+          padding: '16px 20px',
+          height: 56,
+          flexShrink: 0,
+          borderBottom: '1px solid #eaedf1',
         }}
       >
         <div
           style={{
+            width: 32,
+            height: 32,
+            borderRadius: 6,
+            background: '#1664ff',
             display: 'flex',
             alignItems: 'center',
-            gap: 10,
-            padding: '16px 20px',
-            height: 56,
-            flexShrink: 0,
-            borderBottom: '1px solid #eaedf1',
+            justifyContent: 'center',
           }}
         >
-          <div
-            style={{
-              width: 32,
-              height: 32,
-              borderRadius: 6,
-              background: '#1664ff',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Fish size={18} color="#fff" strokeWidth={2.2} />
-          </div>
-          <div>
-            <Typography.Text strong style={{ display: 'block', lineHeight: 1.2, fontSize: 14 }}>
-              智鲑投喂
-            </Typography.Text>
-            <Typography.Text type="secondary" style={{ fontSize: 10 }}>
-              养殖管理系统 v2
-            </Typography.Text>
-          </div>
+          <Fish size={18} color="#fff" strokeWidth={2.2} />
         </div>
+        <div>
+          <Typography.Text strong style={{ display: 'block', lineHeight: 1.2, fontSize: 14 }}>
+            智鲑投喂
+          </Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 10 }}>
+            养殖管理系统 v2
+          </Typography.Text>
+        </div>
+      </div>
 
+      <div className="sider-menu-scroll">
         <Menu
           mode="inline"
           selectedKeys={[pathname]}
           defaultOpenKeys={['main', 'ops']}
           items={menuItems}
           style={{
-            flex: 1,
             borderRight: 0,
             background: 'transparent',
             paddingTop: 8,
-            overflowY: 'auto',
-            overflowX: 'hidden',
           }}
         />
+      </div>
 
-        <div
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          padding: '12px 16px',
+          borderTop: '1px solid #eaedf1',
+          flexShrink: 0,
+        }}
+      >
+        <Avatar size={32} style={{ background: '#1664ff', flexShrink: 0 }}>
+          {initial}
+        </Avatar>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <Typography.Text strong style={{ display: 'block', fontSize: 13, lineHeight: 1.2 }}>
+            {user?.display_name ?? '未登录'}
+          </Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+            {user?.role === 'admin' ? '管理员' : user?.role ?? ''}
+          </Typography.Text>
+        </div>
+        <button
+          type="button"
+          onClick={logout}
           style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            padding: '12px 16px',
-            borderTop: '1px solid #eaedf1',
-            flexShrink: 0,
+            background: 'transparent',
+            border: 'none',
+            color: '#737a87',
+            cursor: 'pointer',
+            padding: 4,
+          }}
+          title="退出登录"
+        >
+          <LogOut size={16} />
+        </button>
+      </div>
+    </>
+  );
+
+  return (
+    <AntLayout style={{ height: '100vh', overflow: 'hidden' }}>
+      {!isMobile && (
+        <Sider
+          width={240}
+          style={{
+            background: '#fcfdfe',
+            borderRight: '1px solid #eaedf1',
+            overflow: 'hidden',
           }}
         >
-          <Avatar size={32} style={{ background: '#1664ff', flexShrink: 0 }}>
-            {initial}
-          </Avatar>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <Typography.Text strong style={{ display: 'block', fontSize: 13, lineHeight: 1.2 }}>
-              {user?.display_name ?? '未登录'}
-            </Typography.Text>
-            <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-              {user?.role === 'admin' ? '管理员' : user?.role ?? ''}
-            </Typography.Text>
-          </div>
-          <button
-            type="button"
-            onClick={logout}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: '#737a87',
-              cursor: 'pointer',
-              padding: 4,
-            }}
-            title="退出登录"
-          >
-            <LogOut size={16} />
-          </button>
-        </div>
-      </Sider>
+          {siderContent}
+        </Sider>
+      )}
+
+      <Drawer
+        placement="left"
+        open={isMobile && drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        width={240}
+        styles={{ body: { padding: 0, background: '#fcfdfe' } }}
+        closable={false}
+      >
+        {siderContent}
+      </Drawer>
 
       <AntLayout style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
         <Header
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: 16,
-            padding: '0 24px',
+            gap: 12,
+            padding: '0 16px',
             borderBottom: '1px solid #eaedf1',
           }}
         >
+          {isMobile && (
+            <Button type="text" icon={<MenuIcon size={20} />} onClick={() => setDrawerOpen(true)} />
+          )}
           <Typography.Text style={{ color: '#737a87', fontSize: 13 }}>
             青岛鳌山湾养殖场
           </Typography.Text>
@@ -261,7 +286,13 @@ export default function Layout() {
         </Header>
 
         <Content
-          style={{ padding: 24, overflow: 'auto', flex: 1, minHeight: 0, boxSizing: 'border-box' }}
+          style={{
+            padding: isMobile ? 12 : 24,
+            overflow: 'auto',
+            flex: 1,
+            minHeight: 0,
+            boxSizing: 'border-box',
+          }}
         >
           <Outlet />
         </Content>

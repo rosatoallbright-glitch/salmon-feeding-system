@@ -85,7 +85,14 @@ async def generate_seed_data(db: AsyncSession) -> dict[str, object]:
     now = datetime.now(timezone.utc)
 
     if skip_pools:
-        pools = list((await db.execute(select(Pool))).scalars().all())
+        return {
+            "pools_created": 0,
+            "pools_total": 0,
+            "environment_points": 0,
+            "feeding_records": 0,
+            "growth_records": 0,
+            "skipped_existing": True,
+        }
     else:
         pools = []
         for spec in _POOLS_SEED:
