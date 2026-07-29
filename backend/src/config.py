@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     llm_model: str = Field(default="deepseek-chat")
     embedding_base_url: str = Field(default="http://host.docker.internal:11434/v1")
     embedding_model: str = Field(default="bge-m3")
+    embedding_api_key: str = Field(default="ollama")
 
     @field_validator("database_url")
     @classmethod
