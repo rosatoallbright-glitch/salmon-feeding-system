@@ -13,7 +13,8 @@ export function useAlertWebSocket(onMessage?: (payload: AlertWsPayload) => void)
     if (!token) return;
 
     const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
-    const wsHost = import.meta.env.DEV ? 'localhost:8000' : window.location.host;
+    const wsHost =
+      window.location.hostname === 'localhost' ? 'localhost:8000' : window.location.host;
     const ws = new WebSocket(`${proto}://${wsHost}/ws/alerts?token=${token}`);
     wsRef.current = ws;
 
