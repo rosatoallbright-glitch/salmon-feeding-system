@@ -26,7 +26,6 @@ export function useFeedingRecords(poolId?: string, from?: string, to?: string) {
   return useQuery<FeedingRecord[]>({
     queryKey: [...RECORDS_KEY, poolId, from, to],
     queryFn: () => apiClient.get<FeedingRecord[]>(`/feeding/records${qs ? `?${qs}` : ''}`),
-    enabled: !!poolId,
   });
 }
 

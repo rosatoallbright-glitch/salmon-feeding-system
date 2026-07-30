@@ -13,6 +13,7 @@ import {
   message,
 } from 'antd';
 import { useState } from 'react';
+import dayjs from 'dayjs';
 
 import { useCreatePool, useDeletePool, usePools, useUpdatePool } from '../hooks/use-pools';
 import { StatusBadge, DataTable } from '../components/ui';
@@ -99,7 +100,7 @@ export default function PoolList() {
       name: pool.name,
       zone: pool.zone,
       fish_species: pool.fish_species,
-      stocking_date: pool.stocking_date,
+      stocking_date: pool.stocking_date ? dayjs(pool.stocking_date) : null,
       stocking_count: pool.stocking_count,
       initial_avg_weight: pool.initial_avg_weight,
       current_avg_weight: pool.current_avg_weight,
@@ -110,11 +111,17 @@ export default function PoolList() {
 
   const handleSubmit = async () => {
     const values = await form.validateFields();
+    const payload = {
+      ...values,
+      stocking_date: values.stocking_date
+        ? dayjs(values.stocking_date).format('YYYY-MM-DD')
+        : undefined,
+    };
     if (editingPool) {
-      await updatePool.mutateAsync({ id: editingPool.id, ...values });
+      await updatePool.mutateAsync({ id: editingPool.id, ...payload });
       message.success('养殖池已更新');
     } else {
-      await createPool.mutateAsync(values);
+      await createPool.mutateAsync(payload);
       message.success('养殖池已创建');
     }
     setModalOpen(false);
