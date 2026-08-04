@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     )
     wechat_corp_id: str = Field(default="", description="企微 CorpID（ww 开头）")
 
+    # ── M7 企微智能机器人 API 插件 ──
+    bot_api_key: str = Field(default="", description="企微机器人 API 插件认证密钥")
+
     llm_api_key: str = Field(default="")
     llm_base_url: str = Field(default="https://api.deepseek.com")
     llm_model: str = Field(default="deepseek-chat")
@@ -63,7 +66,11 @@ class Settings(BaseSettings):
     crawl_concurrency: int = Field(default=10, ge=1, le=100)
     crawl_qps_limit: float = Field(default=2.0, gt=0)
     crawl_user_agent: str = Field(
-        default="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+        default=(
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/126.0.0.0 Safari/537.36"
+        )
     )
     crawl_exclude_paths: str = Field(
         default="/press-release,/news/,/contact,/about-us,/career,/investor,/media,/login,/register,/privacy,/comunicados,/comunicaciones,/download-center,/our-label,/label,/certification,/find-a-farm,/where-to-buy",

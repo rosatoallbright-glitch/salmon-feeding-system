@@ -33,6 +33,7 @@ services:
       WECHAT_TOKEN: ${WECHAT_TOKEN:-}
       WECHAT_ENCODING_AES_KEY: ${WECHAT_ENCODING_AES_KEY:-}
       WECHAT_CORP_ID: ${WECHAT_CORP_ID:-}
+      BOT_API_KEY: ${BOT_API_KEY:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
       LLM_MODEL: ${LLM_MODEL:-deepseek-chat}

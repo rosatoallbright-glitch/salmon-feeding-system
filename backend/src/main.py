@@ -12,6 +12,7 @@ from .alert.ws import ws_alerts_endpoint
 from .analytics.router import router as analytics_router
 from .auth.router import router as auth_router
 from .batches.router import router as batches_router
+from .bot.router import router as bot_router
 from .config import settings
 from .database import check_db
 from .environment.router import router as environment_router
@@ -91,6 +92,7 @@ app.include_router(batches_router)
 app.include_router(qa_router)
 app.include_router(knowledge_router)
 app.include_router(wechat_router)  # 企微回调，无需 JWT 鉴权（企微服务器调用）
+app.include_router(bot_router)  # 企微智能机器人 API 插件，API key 认证
 
 # WebSocket 端点
 app.websocket("/ws/alerts")(ws_alerts_endpoint)
