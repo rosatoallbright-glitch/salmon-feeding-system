@@ -322,6 +322,9 @@ export interface KnowledgeDoc {
   file_type: string;
   chunk_count: number;
   status: 'pending' | 'processing' | 'ready' | 'error';
+  source_type?: string | null;
+  source_url?: string | null;
+  content?: string | null;
   error_msg?: string | null;
   uploaded_at?: string | null;
   processed_at?: string | null;
@@ -332,4 +335,94 @@ export interface KnowledgeDoc {
 export interface UserManage extends User {
   is_active: boolean;
   created_at?: string;
+}
+
+// ═══ M6 爬取任务 + Agent 类型 ═══
+
+export type CrawlTaskStatus = 'pending' | 'running' | 'paused' | 'completed' | 'failed' | 'aborted';
+
+export interface CrawlTask {
+  id: string;
+  seed_url: string;
+  site_domain: string;
+  max_depth: number;
+  max_pages: number;
+  status: CrawlTaskStatus;
+  pages_crawled: number;
+  pages_skipped: number;
+  chunks_created: number;
+  vectors_created: number;
+  agent_enabled?: boolean;
+  curator_enabled?: boolean;
+  scorer_enabled?: boolean;
+  error_msg?: string | null;
+  started_at?: string | null;
+  completed_at?: string | null;
+  created_at?: string | null;
+}
+
+export interface CrawlRequest {
+  seed_url: string;
+  max_depth?: number;
+  max_pages?: number;
+  agent_enabled?: boolean;
+}
+
+export interface CrawlPresetSite {
+  name: string;
+  url: string;
+  category: string;
+  priority: number;
+  lang?: string;
+}
+
+export interface KnowledgeStats {
+  total_docs: number;
+  total_chunks: number;
+  ready_docs: number;
+  processing_docs: number;
+  error_docs: number;
+  web_docs: number;
+  upload_docs: number;
+  vector_dimension: number;
+  index_type: string;
+  crawl_tasks_total: number;
+  crawl_tasks_completed: number;
+  crawl_tasks_failed: number;
+}
+
+export interface AgentStats {
+  agent_enabled: boolean;
+  total_decisions: number;
+  fallback_rate: number;
+  curator_filter_rate: number;
+  scorer_retry_rate: number;
+  avg_llm_latency_ms: number;
+  token_consumption: number;
+  estimated_cost_cny: number;
+  estimated_saving_cny: number;
+}
+
+export interface AgentDecision {
+  id: string;
+  crawl_task_id?: string | null;
+  decision_point: string;
+  model_used: string;
+  latency_ms: number;
+  success: boolean;
+  fallback_used: boolean;
+  created_at?: string | null;
+}
+
+export interface QualityAuditItem {
+  id: string;
+  title: string;
+  source_url?: string | null;
+  source_type?: string | null;
+  chars: number;
+  chunk_count: number;
+  status: string;
+  quality_score: number;
+  issues: string[];
+  uploaded_at?: string | null;
 }

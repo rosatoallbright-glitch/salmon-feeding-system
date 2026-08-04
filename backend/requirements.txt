@@ -16,6 +16,11 @@ pgvector==0.3.*
 openai==1.30.*
 tiktoken==0.8.*
 
+# M6 企业级 RAG 升级：爬虫 + 规范化 + 智能分块 + 多后端向量化
+beautifulsoup4==4.12.*    # HTML 解析（normalizer 用）
+lxml==5.3.*               # BeautifulSoup 解析后端
+pymupdf==1.24.*           # PDF 文本提取（可选）
+
 # 测试
 pytest==8.3.*
 pytest-asyncio==0.24.*

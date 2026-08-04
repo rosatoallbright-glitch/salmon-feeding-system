@@ -39,9 +39,56 @@ class Settings(BaseSettings):
     llm_api_key: str = Field(default="")
     llm_base_url: str = Field(default="https://api.deepseek.com")
     llm_model: str = Field(default="deepseek-chat")
+    embedding_backend: str = Field(
+        default="ollama", description="向量化后端：ollama | siliconflow | openai"
+    )
     embedding_base_url: str = Field(default="http://host.docker.internal:11434/v1")
     embedding_model: str = Field(default="bge-m3")
     embedding_api_key: str = Field(default="ollama")
+    embedding_batch_size: int = Field(default=64, ge=1)
+    embedding_max_retries: int = Field(default=3, ge=1)
+
+    # ── M6 爬虫参数（§3.1.4 关键约束） ──
+    crawl_max_depth: int = Field(default=3, ge=0, le=10)
+    crawl_max_pages: int = Field(default=500, ge=1, le=100_000)
+    crawl_concurrency: int = Field(default=10, ge=1, le=100)
+    crawl_qps_limit: float = Field(default=2.0, gt=0)
+    crawl_user_agent: str = Field(
+        default="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    )
+
+    # ── M6 Knowledge Curator Agent（§3.9） ──
+    # Agent 关闭（false）时退化为纯确定性流水线，零功能损失
+    rag_agent_enabled: bool = Field(default=False)
+    rag_agent_curator_enabled: bool = Field(default=True)
+    rag_agent_advisor_enabled: bool = Field(default=True)
+    rag_agent_scorer_enabled: bool = Field(default=True)
+    # 留空则复用 LLM_MODEL，方便统一
+    rag_agent_model: str = Field(default="", description="留空复用 LLM_MODEL")
+    rag_agent_timeout: float = Field(default=10.0, gt=0)
+    rag_agent_scorer_sample_rate: float = Field(default=0.1, gt=0, le=1.0)
+    rag_agent_decision_cache: bool = Field(default=True)
+
+    # ── M6 自动翻译：非中文内容自动译为简体中文入库 ──
+    rag_auto_translate: bool = Field(
+        default=True,
+        description="爬取内容非中文时自动调用 LLM 翻译为简体中文",
+    )
+
+    # ── M6 HNSW 向量索引参数（§3.5.5） ──
+    hnsw_m: int = Field(default=16, ge=2, le=100)
+    hnsw_ef_construction: int = Field(default=64, ge=4)
+    hnsw_ef_search: int = Field(default=40, ge=1)
+
+    @field_validator("embedding_backend")
+    @classmethod
+    def _validate_embedding_backend(cls, value: str) -> str:
+        allowed = {"ollama", "siliconflow", "openai"}
+        if value not in allowed:
+            raise ValueError(
+                f"EMBEDDING_BACKEND 必须是 {sorted(allowed)} 之一，收到：{value}"
+            )
+        return value
 
     @field_validator("database_url")
     @classmethod
@@ -65,6 +112,11 @@ class Settings(BaseSettings):
         return [
             origin.strip() for origin in self.cors_origins.split(",") if origin.strip()
         ]
+
+    @property
+    def rag_agent_model_or_llm(self) -> str:
+        """Agent 模型留空时复用主 LLM_MODEL，便于统一管控。"""
+        return self.rag_agent_model or self.llm_model
 
     @property
     def access_token_expire_seconds(self) -> int:

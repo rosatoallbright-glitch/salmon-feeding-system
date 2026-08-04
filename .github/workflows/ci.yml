@@ -4,16 +4,6 @@ on: [push, pull_request]
 jobs:
   backend:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: timescale/timescaledb:2.16-pg16
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: salmon_feeding
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s
-          --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/salmon_feeding
       JWT_SECRET: ci-test-secret-at-least-32-characters-long
@@ -22,6 +12,22 @@ jobs:
       SEED_ON_STARTUP: "false"
     steps:
       - uses: actions/checkout@v4
+      - name: Build postgres image (timescale + pgvector)
+        run: docker build -t salmon-pg ./docker/postgres
+      - name: Run postgres container
+        run: |
+          docker run -d --name pg --network host \
+            -e POSTGRES_PASSWORD=postgres \
+            -e POSTGRES_DB=salmon_feeding \
+            salmon-pg
+          # Wait for healthy (pgready loop)
+          for i in $(seq 1 30); do
+            if docker exec pg pg_isready -U postgres -d salmon_feeding >/dev/null 2>&1; then
+              echo "postgres ready"; exit 0
+            fi
+            sleep 2
+          done
+          echo "postgres not ready"; docker logs pg; exit 1
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - run: pip install -r backend/requirements.txt
