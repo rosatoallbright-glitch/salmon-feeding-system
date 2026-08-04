@@ -100,7 +100,15 @@ export default function UserManagement() {
   return (
     <div>
       <Typography.Title level={4}>用户管理</Typography.Title>
-      <Card title="用户列表">
+      <Card>
+        <Typography.Paragraph type="secondary">
+          <strong>角色说明：</strong>
+          <Tag color="red">管理员</Tag>拥有全部权限（用户管理、规则配置、模拟器、企微）；
+          <Tag color="orange">场长</Tag>可配置告警规则、操作模拟器、配置企微，但不可管理用户；
+          <Tag color="blue">技术员</Tag>仅可查看养殖数据、告警及分析看板，不可修改系统配置。
+        </Typography.Paragraph>
+      </Card>
+      <Card title="用户列表" style={{ marginTop: 16 }}>
         <Table
           dataSource={users}
           columns={columns}

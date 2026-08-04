@@ -18,6 +18,7 @@ import { useEffect, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 
 import { useAuth } from '../hooks/use-auth';
+import type { UserRole } from '../types';
 
 const { Header, Content } = AntLayout;
 
@@ -26,8 +27,11 @@ interface NavItem {
   label: string;
   icon: React.ReactNode;
   badge?: number;
+  /** 允许访问的最低角色等级；admin > manager > technician */
+  roles?: UserRole[];
 }
 
+/** 所有角色都可见，不设 roles */
 const mainNav: NavItem[] = [
   { key: '/dashboard', label: '仪表盘', icon: <LayoutDashboard size={16} /> },
   { key: '/pools', label: '养殖池', icon: <Waves size={16} /> },
@@ -35,12 +39,28 @@ const mainNav: NavItem[] = [
   { key: '/feeding/records', label: '投喂记录', icon: <ClipboardList size={16} /> },
 ];
 
+/** 告警管理全员可见；规则配置/模拟器/企微限 manager+；用户管理限 admin */
 const opsNav: NavItem[] = [
   { key: '/alerts', label: '告警管理', icon: <Bell size={16} />, badge: 0 },
-  { key: '/alert-rules', label: '告警规则', icon: <Shield size={16} /> },
-  { key: '/settings/simulator', label: '模拟器', icon: <Settings size={16} /> },
-  { key: '/settings/wechat', label: '企微配置', icon: <MessageSquare size={16} /> },
-  { key: '/settings/users', label: '用户管理', icon: <UserCog size={16} /> },
+  {
+    key: '/alert-rules',
+    label: '告警规则',
+    icon: <Shield size={16} />,
+    roles: ['admin', 'manager'],
+  },
+  {
+    key: '/settings/simulator',
+    label: '模拟器',
+    icon: <Settings size={16} />,
+    roles: ['admin', 'manager'],
+  },
+  {
+    key: '/settings/wechat',
+    label: '企微配置',
+    icon: <MessageSquare size={16} />,
+    roles: ['admin', 'manager'],
+  },
+  { key: '/settings/users', label: '用户管理', icon: <UserCog size={16} />, roles: ['admin'] },
 ];
 
 const analyticsNav: NavItem[] = [
@@ -51,12 +71,18 @@ const analyticsNav: NavItem[] = [
 
 const knowledgeNav: NavItem[] = [
   { key: '/qa', label: 'AI 问答', icon: <MessageSquare size={16} /> },
-  { key: '/knowledge', label: '知识库', icon: <BookOpen size={16} /> },
+  { key: '/knowledge', label: '知识库', icon: <BookOpen size={16} />, roles: ['admin', 'manager'] },
 ];
 
 const batchNav: NavItem[] = [
   { key: '/batches', label: '批次管理', icon: <ClipboardList size={16} /> },
 ];
+
+const ROLE_LABELS: Record<UserRole, string> = {
+  admin: '管理员',
+  manager: '场长',
+  technician: '技术员',
+};
 
 function useClock() {
   const [now, setNow] = useState(new Date());
@@ -97,12 +123,15 @@ export default function Layout() {
     hour12: false,
   });
 
+  const filterByRole = (items: NavItem[]) =>
+    items.filter((item) => !item.roles || item.roles.includes(user?.role ?? 'technician'));
+
   const menuItems = [
     {
       type: 'group' as const,
       label: '主功能',
       key: 'main',
-      children: mainNav.map((item) => ({
+      children: filterByRole(mainNav).map((item) => ({
         key: item.key,
         icon: item.icon,
         label: <Link to={item.key}>{item.label}</Link>,
@@ -112,7 +141,7 @@ export default function Layout() {
       type: 'group' as const,
       label: '数据分析',
       key: 'analytics',
-      children: analyticsNav.map((item) => ({
+      children: filterByRole(analyticsNav).map((item) => ({
         key: item.key,
         icon: item.icon,
         label: <Link to={item.key}>{item.label}</Link>,
@@ -122,7 +151,7 @@ export default function Layout() {
       type: 'group' as const,
       label: '知识问答',
       key: 'knowledge',
-      children: knowledgeNav.map((item) => ({
+      children: filterByRole(knowledgeNav).map((item) => ({
         key: item.key,
         icon: item.icon,
         label: <Link to={item.key}>{item.label}</Link>,
@@ -132,7 +161,7 @@ export default function Layout() {
       type: 'group' as const,
       label: '养殖管理',
       key: 'batches',
-      children: batchNav.map((item) => ({
+      children: filterByRole(batchNav).map((item) => ({
         key: item.key,
         icon: item.icon,
         label: <Link to={item.key}>{item.label}</Link>,
@@ -142,7 +171,7 @@ export default function Layout() {
       type: 'group' as const,
       label: '运维',
       key: 'ops',
-      children: opsNav.map((item) => ({
+      children: filterByRole(opsNav).map((item) => ({
         key: item.key,
         icon: item.icon,
         label: (
@@ -225,7 +254,7 @@ export default function Layout() {
             {user?.display_name ?? '未登录'}
           </Typography.Text>
           <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-            {user?.role === 'admin' ? '管理员' : user?.role ?? ''}
+            {user?.role ? ROLE_LABELS[user.role] : ''}
           </Typography.Text>
         </div>
         <button

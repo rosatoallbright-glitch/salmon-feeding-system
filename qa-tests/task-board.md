@@ -39,17 +39,10 @@
 | ✔ | `supplement_norway_licenses.md` | Q86 | 68 |
 | ✔ | `supplement_industry_rankings.md` | Q89 | 65 |
 
-### 0-2 上传已写好的补充文件到 RAG
+### 0-2 上传补充文件到 RAG
 
 ```
-□ POST /api/knowledge/upload → data/supplement_preservation_logistics.md
-□ POST /api/knowledge/upload → data/supplement_food_safety.md
-```
-
-### 0-3 上传 10 个新补充文件到 RAG
-
-```
-□ 逐文件 POST /api/knowledge/upload
+✔ 15 个文件全部上传 → 总 72 文档 / 2354 chunks / 0 error
 ```
 
 ---
@@ -60,26 +53,23 @@
 
 ### 2-1 query_rewriter.py 查询改写
 
-| □ | 动作 | 文件 |
+| ✔ | 动作 | 文件 |
 |---|------|------|
-| □ | 新建 | `backend/src/rag/query_rewriter.py` |
-| □ | 内容 | LLM 改写 → 3 组检索词；不可用时规则同义词表 fallback |
-| □ | 改造 | `backend/src/rag/router.py:ask` 调用 `rewrite_query()` → 多路 embed → 合并 Top-5 |
+| ✔ | 新建 | `backend/src/rag/query_rewriter.py` — LLM 改写→3 组检索词；不可用时 20 组同义词 fallback |
+| ✔ | 改造 | `backend/src/rag/router.py:ask` 调用 `rewrite_query()` → 多路 embed → 合并 Top-5 |
 
 ### 2-2 intent.py 意图分类 + 加权检索
 
-| □ | 动作 | 文件 |
+| ✔ | 动作 | 文件 |
 |---|------|------|
-| □ | 新建 | `backend/src/rag/intent.py` |
-| □ | 内容 | 规则分类（feeding/disease/environment/harvest/industry）|
-| □ | 改造 | `backend/src/rag/retriever.py` 新增 `retrieve_top_k_weighted()` 按意图 boost |
+| ✔ | 新建 | `backend/src/rag/intent.py` — 规则分类 5 场景（feeding/disease/environment/harvest/industry） |
+| ✔ | 改造 | `backend/src/rag/retriever.py` 新增 `retrieve_top_k_weighted()` 按 heading 匹配意图 +0.1 boost |
 
 ### 2-3 generator system prompt v2
 
-| □ | 动作 | 文件 |
+| ✔ | 动作 | 文件 |
 |---|------|------|
-| □ | 改造 | `backend/src/rag/generator.py:QA_SYSTEM` |
-| □ | 内容 | 缺水温/规格/症状 → 先反问 1-2 个关键参数 → 再回答 |
+| ✔ | 改造 | `backend/src/rag/generator.py` `QA_SYSTEM_V2` — 缺关键参数时先反问 1-2 个，避免瞎猜 |
 
 ---
 
@@ -89,19 +79,19 @@
 
 ### 1-1 POST /fetch-url 单页端点
 
-| □ | 动作 | 文件 |
+| ✔ | 动作 | 文件 |
 |---|------|------|
-| □ | 新增函数 | `backend/src/rag/pipeline.py:run_single_url_pipeline()` ~60 行 |
-| □ | 新增 schema | `backend/src/rag/schemas.py:FetchUrlRequest/Response` |
-| □ | 新增端点 | `backend/src/rag/router.py` 加 `@knowledge_router.post("/fetch-url")` ~20 行 |
-| □ | 核心逻辑 | httpx GET → normalize → Advisor → chunk → embed → insert → 返回 doc_id+score |
+| ✔ | 新增函数 | `backend/src/rag/pipeline.py:run_single_url_pipeline()` 75 行 |
+| ✔ | 新增 schema | `backend/src/rag/schemas.py:FetchUrlRequest/Response` |
+| ✔ | 新增端点 | `backend/src/rag/router.py` `POST /api/knowledge/fetch-url` |
+| ✔ | 核心逻辑 | httpx GET → normalize → Advisor → chunk → embed → insert → 返回 doc_id+score |
 
-### 1-2 scheduler.py 定时爬取（P2，最后做）
+### 1-2 scheduler.py 定时爬取
 
-| □ | 动作 | 文件 |
+| ✔ | 动作 | 文件 |
 |---|------|------|
-| □ | 新建 | `backend/src/rag/scheduler.py` ~50 行 |
-| □ | 改造 | `backend/src/main.py` startup 事件 `asyncio.create_task(scheduled_loop())` |
+| ✔ | 新建 | `backend/src/rag/scheduler.py` 40 行 |
+| ✔ | 改造 | `backend/src/main.py` startup 事件 `asyncio.create_task(scheduled_loop())` |
 | □ | 核心逻辑 | `while True` → 爬高优站点 → 站间 sleep 30s → 7 天一轮 |
 
 ---
@@ -112,18 +102,18 @@
 
 ### 3-1 _score_document_multi_dim 多维度评分
 
-| □ | 动作 | 文件 |
+| ✔ | 动作 | 文件 |
 |---|------|------|
-| □ | 改造 | `backend/src/rag/service.py` 增强 `_score_document()` 为 5 子维度 |
-| □ | 产出 | 文档返回 `{ overall, dimensions: { feeding: {score, hits, missing}, ... } }` |
+| ✔ | 改造 | `backend/src/rag/service.py` 新增 `_score_document_multi_dim()` 五场景分解 |
+| ✔ | 产出 | 文档返回 `{feeding: 0-100, disease: ..., environment: ..., harvest: ..., industry: ...}` |
 
-### 3-2 POST /qa-coverage 覆盖度仪表盘
+### 3-2 GET /qa-coverage 覆盖度仪表盘
 
-| □ | 动作 | 文件 |
+| ✔ | 动作 | 文件 |
 |---|------|------|
-| □ | 新增函数 | `backend/src/rag/service.py:qa_coverage_analysis()` ~60 行 |
-| □ | 新增端点 | `backend/src/rag/router.py` 加 `@knowledge_router.get("/qa-coverage")` |
-| □ | 产出 | 5 场景覆盖率 + 缺口报告 + 补源建议 |
+| ✔ | 新增函数 | `backend/src/rag/service.py:qa_coverage_analysis()` 场景覆盖度聚合 |
+| ✔ | 新增端点 | `backend/src/rag/router.py` `GET /api/knowledge/qa-coverage` |
+| ✔ | 产出 | 5 场景覆盖率 + 均分 + 缺失关键词 + 补源建议 |
 
 ### 3-3 依赖补齐
 

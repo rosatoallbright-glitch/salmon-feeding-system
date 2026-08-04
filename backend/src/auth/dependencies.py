@@ -40,3 +40,12 @@ async def require_admin(current_user: User = Depends(get_current_user)) -> User:
     if current_user.role != "admin":
         raise ForbiddenError("仅管理员可执行此操作")
     return current_user
+
+
+async def require_manager(
+    current_user: User = Depends(get_current_user),
+) -> User:
+    """场长及以上权限（admin / manager）。技术员返回 403。"""
+    if current_user.role not in ("admin", "manager"):
+        raise ForbiddenError("仅场长及以上角色可执行此操作")
+    return current_user

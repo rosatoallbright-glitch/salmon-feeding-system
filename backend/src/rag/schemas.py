@@ -24,6 +24,8 @@ class KnowledgeDocResponse(BaseModel):
     source_url: str | None = None
     content: str | None = None  # 完整文档内容（列表页可省略）
     error_msg: str | None = None
+    scenario: str | None = None
+    quality_score: int | None = None
     uploaded_at: str | None = None
     processed_at: str | None = None
 
@@ -98,6 +100,25 @@ class KnowledgeStatsResponse(BaseModel):
     crawl_tasks_total: int
     crawl_tasks_completed: int
     crawl_tasks_failed: int
+
+
+class FetchUrlRequest(BaseModel):
+    """POST /api/knowledge/fetch-url 请求体。"""
+
+    url: str = Field(..., min_length=1, description="要抓取的网页 URL")
+    title: str | None = Field(default=None, description="可选的自定义标题")
+
+
+class FetchUrlResponse(BaseModel):
+    """POST /api/knowledge/fetch-url 响应。"""
+
+    doc_id: str
+    title: str
+    chunk_count: int
+    quality_score: int
+    status: str
+    scenario: str | None = None
+    issues: list[str]
 
 
 class AgentDecisionResponse(BaseModel):

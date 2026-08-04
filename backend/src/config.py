@@ -36,6 +36,15 @@ class Settings(BaseSettings):
     seed_on_startup: bool = Field(default=False)
     wechat_webhook_url: str = Field(default="")
 
+    # ── M7 企微回调（知识库共用） ──
+    wechat_token: str = Field(
+        default="", description="企微回调 Token（明文，3-32字符）"
+    )
+    wechat_encoding_aes_key: str = Field(
+        default="", description="企微回调 EncodingAESKey（Base64，43字符）"
+    )
+    wechat_corp_id: str = Field(default="", description="企微 CorpID（ww 开头）")
+
     llm_api_key: str = Field(default="")
     llm_base_url: str = Field(default="https://api.deepseek.com")
     llm_model: str = Field(default="deepseek-chat")
@@ -55,6 +64,10 @@ class Settings(BaseSettings):
     crawl_qps_limit: float = Field(default=2.0, gt=0)
     crawl_user_agent: str = Field(
         default="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    )
+    crawl_exclude_paths: str = Field(
+        default="/press-release,/news/,/contact,/about-us,/career,/investor,/media,/login,/register,/privacy,/comunicados,/comunicaciones,/download-center,/our-label,/label,/certification,/find-a-farm,/where-to-buy",
+        description="全局 URL 路径黑名单（逗号分隔），所有爬取任务均跳过这些路径",
     )
 
     # ── M6 Knowledge Curator Agent（§3.9） ──
@@ -111,6 +124,13 @@ class Settings(BaseSettings):
     def cors_origin_list(self) -> list[str]:
         return [
             origin.strip() for origin in self.cors_origins.split(",") if origin.strip()
+        ]
+
+    @property
+    def crawl_exclude_path_list(self) -> list[str]:
+        """全局 URL 路径黑名单列表（从逗号分隔的环境变量解析）。"""
+        return [
+            p.strip().lower() for p in self.crawl_exclude_paths.split(",") if p.strip()
         ]
 
     @property

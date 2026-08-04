@@ -458,15 +458,85 @@ def _extract_headings(markdown: str) -> list[dict[str, Any]]:
 # ────────────────────────────────────────────────────────────────
 # ⑤ 入口
 # ────────────────────────────────────────────────────────────────
+def _extract_nextjs_data(soup: BeautifulSoup) -> str | None:
+    """从 Next.js __NEXT_DATA__ JSON script 中提取文章内容。
+
+    很多现代网站（潮新闻、澎湃等）使用 Next.js SSR，DOM body 为空，
+    实际文章数据嵌在 <script id="__NEXT_DATA__" type="application/json"> 里。
+
+    常见 JSON 结构：
+      props.pageProps.article.content / list_content / detail_content (HTML 字符串)
+      props.pageProps.article.list_title (标题)
+
+    返回提取到的 HTML 字符串，无匹配返回 None。
+    """
+    import json
+
+    script = soup.find("script", id="__NEXT_DATA__", attrs={"type": "application/json"})
+    if not script or not script.string:
+        return None
+
+    try:
+        data = json.loads(script.string)
+    except (json.JSONDecodeError, ValueError):
+        return None
+
+    page_props = data.get("props", {}).get("pageProps", {})
+    if not page_props:
+        return None
+
+    article = (
+        page_props.get("article")
+        or page_props.get("news")
+        or page_props.get("detail")
+        or page_props.get("data")
+    )
+    if not article or not isinstance(article, dict):
+        return None
+
+    content_html = (
+        article.get("content")
+        or article.get("list_content")
+        or article.get("detail_content")
+        or article.get("article_content")
+        or ""
+    )
+    if isinstance(content_html, list):
+        content_html = "\n".join(
+            item.get("content", "") if isinstance(item, dict) else str(item)
+            for item in content_html
+        )
+    if not isinstance(content_html, str) or len(content_html.strip()) < 30:
+        return None
+
+    return content_html
+
+
 def normalize(raw_html: str, source_url: str) -> NormalizedDocument:
     """HTML → NormalizedDocument。pipeline 处理单个页面的主入口。
 
     纯函数，无 I/O；失败时尽量降级（回退 <body> 全文），不抛异常。
+    支持：
+    - 标准 HTML 正文提取（article/main/文本密度评分）
+    - Next.js __NEXT_DATA__ JSON 数据提取（潮新闻、澎湃等现代网站）
     """
     soup = BeautifulSoup(raw_html or "", "lxml")
+
+    # 尝试从 Next.js __NEXT_DATA__ 提取内容（body 可能为空）
+    nextjs_html = _extract_nextjs_data(soup)
+
     _strip_boilerplate(soup)
     main = _extract_main(soup)
     markdown = _html_to_markdown(main, source_url)
+
+    # 如果标准提取几乎无内容，尝试用 Next.js JSON 数据
+    if len(markdown.strip()) < 50 and nextjs_html:
+        nextjs_soup = BeautifulSoup(nextjs_html, "lxml")
+        nextjs_main = _extract_main(nextjs_soup)
+        nextjs_md = _html_to_markdown(nextjs_main, source_url)
+        if len(nextjs_md.strip()) > len(markdown.strip()):
+            markdown = nextjs_md
+
     title = _extract_title(soup, main)
     metadata = _extract_metadata(soup, markdown)
     headings = _extract_headings(markdown)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from urllib.parse import urlparse
 from uuid import UUID
 
 from sqlalchemy import String, delete, func, select
@@ -11,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..config import settings
 from ..shared.errors import NotFoundError, ValidationError
 from .chunker import split_markdown
+from .classifier import classify_document
 from .embedder import embed_texts
 from .models import CrawlTask, KnowledgeChunk, KnowledgeDoc
 
@@ -39,12 +41,17 @@ async def upload_doc(
             title = line.lstrip("# ").strip()
             break
 
+    # 自动分类
+    result = classify_document(title or filename, content)
+
     doc = KnowledgeDoc(
         filename=filename,
         title=title,
         file_type=file_type,
         content=content,
         status="pending",
+        scenario=result.scenario,
+        quality_score=result.overall,
     )
     db.add(doc)
     await db.commit()
@@ -817,6 +824,7 @@ async def audit_quality(db: AsyncSession) -> list[dict]:
                 "title": d.title or d.filename,
                 "source_url": d.source_url,
                 "source_type": d.source_type,
+                "scenario": d.scenario,
                 "chars": len(d.content or ""),
                 "chunk_count": d.chunk_count,
                 "status": d.status,
@@ -836,3 +844,429 @@ async def batch_delete_docs(db: AsyncSession, doc_ids: list[UUID]) -> int:
     result = await db.execute(delete(KnowledgeDoc).where(KnowledgeDoc.id.in_(doc_ids)))
     await db.commit()
     return result.rowcount or 0
+
+
+# ──────────────────────────────────────────────────────────────
+# M7: 五场景多维度评分
+# ──────────────────────────────────────────────────────────────
+
+_SCENARIO_KEYWORDS: dict[str, list[str]] = {
+    "feeding": [
+        "投喂",
+        "饲料",
+        "FCR",
+        "摄食",
+        "残饵",
+        "粒径",
+        "投饵",
+        "饵料",
+        "添加剂",
+        "益生菌",
+        "酶制剂",
+        "胆汁酸",
+        "虾青素",
+        "鱼粉",
+        "鱼油",
+        "饲料系数",
+        "消化能",
+        "代谢能",
+        "Azevedo",
+        "feed",
+        "feeding",
+        "growth",
+        "feed conversion",
+    ],
+    "disease": [
+        "病",
+        "死",
+        "溃疡",
+        "黄杆菌",
+        "ISA",
+        "IPN",
+        "AGD",
+        "寄生虫",
+        "疫苗",
+        "注射",
+        "免疫",
+        "药浴",
+        "抗生素",
+        "氟苯尼考",
+        "土霉素",
+        "药残",
+        "休药期",
+        "消毒",
+        "生物安全",
+        "SRS",
+        "立克次体",
+        "水霉",
+        "弧菌",
+        "疖病",
+        "海虱",
+        "disease",
+        "vaccine",
+        "antibiotic",
+        "infection",
+    ],
+    "environment": [
+        "溶氧",
+        "DO",
+        "pH",
+        "氨氮",
+        "水温",
+        "浊度",
+        "碱度",
+        "H2S",
+        "TSS",
+        "CO2",
+        "光照",
+        "温跃层",
+        "遮光",
+        "UV",
+        "硬度",
+        "硝酸盐",
+        "亚硝酸盐",
+        "盐度",
+        "oxygen",
+        "ammonia",
+        "temperature",
+        "water quality",
+    ],
+    "harvest": [
+        "收获",
+        "停食",
+        "宰杀",
+        "分级",
+        "色度",
+        "冷链",
+        "保质期",
+        "刺身",
+        "冰鲜",
+        "冷冻",
+        "加工",
+        "HACCP",
+        "GMP",
+        "屠宰",
+        "品质",
+        "包装",
+        "运输",
+        "出口",
+        "电商",
+        "物流",
+        "副产物",
+        "胶原蛋白",
+        "鱼油提取",
+        "保鲜",
+        "harvest",
+        "processing",
+        "quality",
+        "cold chain",
+        "fresh",
+    ],
+    "industry": [
+        "Mowi",
+        "ASC",
+        "BAP",
+        "碳排放",
+        "ESG",
+        "牌照",
+        "育种",
+        "排名",
+        "挪威",
+        "智利",
+        "佳沃",
+        "诺帝克",
+        "经海",
+        "SalMar",
+        "Lerøy",
+        "Cermaq",
+        "碳中和",
+        "认证",
+        "三倍体",
+        "选育",
+        "品系",
+        "license",
+        "certification",
+        "carbon",
+        "sustainability",
+    ],
+}
+
+_MISSING_KEYWORDS: dict[str, list[str]] = {
+    "feeding": ["低温配方", "需求式投喂", "添加剂效果", "DE/ME"],
+    "disease": ["生物安全SOP", "疫苗注射方案", "药浴浓度", "淡水寄生虫"],
+    "environment": ["H2S阈值", "光照周期", "遮光方案", "TSS安全值"],
+    "harvest": ["冰鲜保质期", "冷冻品质", "气调包装", "电商冷链"],
+    "industry": ["挪威牌照", "企业排名", "碳排放目标", "选育品系"],
+}
+
+
+def _score_document_multi_dim(doc) -> tuple[dict[str, int], int, list[str]]:
+    """五场景多维度文档质量评分。
+
+    Returns:
+        (dimensions, overall, issues)
+        dimensions: {feeding: 0-100, disease: ..., environment: ..., harvest: ..., industry: ...}
+        overall: 五场景均分
+    """
+    content = doc.content or ""
+    text = (doc.title or "") + " " + content[:3000]
+
+    dimensions: dict[str, int] = {}
+    for scenario, keywords in _SCENARIO_KEYWORDS.items():
+        hits = sum(1 for kw in keywords if kw.lower() in text.lower())
+        if hits == 0:
+            dimensions[scenario] = 0
+        else:
+            dimensions[scenario] = min(100, hits * 25)
+
+    overall = sum(dimensions.values()) // len(dimensions)
+
+    issues: list[str] = []
+    for scenario, score in dimensions.items():
+        if score == 0:
+            issues.append(f"盲区-{scenario}")
+        elif score < 30:
+            issues.append(f"薄弱-{scenario}")
+
+    return dimensions, overall, issues
+
+
+async def qa_coverage_analysis(db: AsyncSession) -> dict:
+    """知识库五场景覆盖度分析：聚合全部文档的多维度评分。"""
+    docs = await db.execute(select(KnowledgeDoc).where(KnowledgeDoc.status == "ready"))
+    ready_docs = docs.scalars().all()
+
+    scenario_scores: dict[str, list[int]] = {s: [] for s in _SCENARIO_KEYWORDS}
+    scenario_docs: dict[str, int] = {s: 0 for s in _SCENARIO_KEYWORDS}
+    total_content = 0
+    blind_spots: list[str] = []
+
+    for doc in ready_docs:
+        dims, overall, issues = _score_document_multi_dim(doc)
+        total_content += len(doc.content or "")
+        for scenario, score in dims.items():
+            if score > 0:
+                scenario_scores[scenario].append(score)
+                scenario_docs[scenario] += 1
+
+    coverage: dict[str, dict] = {}
+    for scenario in scenario_scores:
+        scores = scenario_scores[scenario]
+        avg = sum(scores) // len(scores) if scores else 0
+        max_score = max(scores) if scores else 0
+        coverage[scenario] = {
+            "coverage_pct": min(
+                100, scenario_docs[scenario] * 100 // max(1, len(ready_docs))
+            ),
+            "avg_score": avg,
+            "max_score": max_score,
+            "doc_count": scenario_docs[scenario],
+            "missing_keywords": _MISSING_KEYWORDS.get(scenario, []),
+        }
+        if avg < 20:
+            blind_spots.append(scenario)
+
+    return {
+        "total_docs_ready": len(ready_docs),
+        "total_content_chars": total_content,
+        "scenarios": coverage,
+        "blind_spots": blind_spots,
+        "recommended_supplements": [f"supplement_{s}.md" for s in blind_spots]
+        if blind_spots
+        else [],
+    }
+
+
+# ──────────────────────────────────────────────────────────────
+# M7-优化: chunk 级质量评分
+# ──────────────────────────────────────────────────────────────
+
+_CHUNK_SCORE_KEYWORDS = {
+    "feeding": [
+        "投喂",
+        "FCR",
+        "饲料系数",
+        "摄食",
+        "残饵",
+        "Azevedo",
+        "粒径",
+        "添加剂",
+        "益生菌",
+        "β-葡聚糖",
+        "虾青素",
+    ],
+    "disease": [
+        "疫苗",
+        "注射",
+        "免疫",
+        "药浴",
+        "抗生素",
+        "氟苯尼考",
+        "休药期",
+        "消毒",
+        "生物安全",
+        "海虱",
+        "弧菌",
+        "黄杆菌",
+    ],
+    "environment": [
+        "溶氧",
+        "DO",
+        "pH",
+        "氨氮",
+        "水温",
+        "H2S",
+        "硫化氢",
+        "TSS",
+        "浊度",
+        "光照",
+        "遮光",
+        "温跃层",
+        "CO2",
+    ],
+    "harvest": [
+        "冰鲜",
+        "冷冻",
+        "保质期",
+        "MAP",
+        "气调包装",
+        "冷链",
+        "宰杀",
+        "加工",
+        "刺身",
+        "分级",
+        "电商",
+        "副产物",
+    ],
+    "industry": [
+        "Mowi",
+        "牌照",
+        "MTB",
+        "ASC",
+        "BAP",
+        "全球",
+        "排名",
+        "碳排放",
+        "碳中和",
+        "ESG",
+        "SalMar",
+        "Lerøy",
+        "挪威",
+        "AquaGen",
+        "三倍体",
+        "选育",
+    ],
+}
+
+_ENHANCED_SCORE_KEYWORDS: dict[str, list[str]] = {
+    "industry": [
+        "Mowi",
+        "SalMar",
+        "Lerøy",
+        "Cermaq",
+        "Bakkafrost",
+        "kgCO2e",
+        "碳足迹",
+        "净零",
+        "2030",
+        "2050",
+        "电动工船",
+        "减碳",
+        "net zero",
+        "碳信用",
+        "饲料碳足迹",
+    ],
+}
+
+
+def _score_chunk(content: str) -> dict:
+    """单块五场景评分 + 总分。
+
+    Returns:
+        {overall: 0-125, feeding: 0-25, disease: ..., environment: ..., harvest: ..., industry: ...}
+    """
+    dims: dict[str, int] = {}
+    for scenario, keywords in _CHUNK_SCORE_KEYWORDS.items():
+        hits = sum(1 for kw in keywords if kw.lower() in content.lower())
+        dims[scenario] = min(25, hits * 8) if hits else 0
+    overall = sum(dims.values())
+    return {"overall": overall, **dims}
+
+
+def _suggest_chunk_merge(chunks: list[dict], threshold: int = 100) -> list[int]:
+    """返回建议合并的相邻块起始索引列表 [(i, i+1), ...]。
+
+    Args:
+        chunks: [{"token_count": n, "content": str}, ...]
+        threshold: 单块 token 低于此值才建议合并
+    """
+    pairs: list[tuple[int, int]] = []
+    for i in range(len(chunks) - 1):
+        a_tokens = chunks[i].get("token_count", 0)
+        b_tokens = chunks[i + 1].get("token_count", 0)
+        if (
+            a_tokens > 0
+            and b_tokens > 0
+            and a_tokens < threshold
+            and b_tokens < threshold
+        ):
+            pairs.append((i, i + 1))
+    return pairs
+
+
+async def audit_chunks(db: AsyncSession, doc_id: UUID) -> dict:
+    """单文档块级质量审计。
+
+    Returns:
+        {doc_id, chunk_count, chunks: [{index, score, dims}, ...], merge_suggestions}
+    """
+    from .models import KnowledgeChunk
+
+    doc = await db.execute(select(KnowledgeDoc).where(KnowledgeDoc.id == doc_id))
+    d = doc.scalar_one_or_none()
+    if d is None:
+        return {"error": "文档不存在"}
+
+    chunks_result = await db.execute(
+        select(KnowledgeChunk)
+        .where(KnowledgeChunk.doc_id == doc_id)
+        .order_by(KnowledgeChunk.chunk_index)
+    )
+    chunks = chunks_result.scalars().all()
+
+    chunk_list: list[dict] = []
+    for c in chunks:
+        score_info = _score_chunk(c.content)
+        chunk_list.append(
+            {
+                "index": c.chunk_index,
+                "heading": c.heading,
+                "token_count": c.token_count,
+                "score": score_info,
+            }
+        )
+
+    scores = [c["score"]["overall"] for c in chunk_list if c["score"]["overall"] > 0]
+    merge_pairs = _suggest_chunk_merge(
+        [{"token_count": c["token_count"], "content": ""} for c in chunk_list]
+    )
+
+    low_chunks = [
+        c
+        for c in chunk_list
+        if c["score"]["overall"] < 20 and c["score"]["overall"] > 0
+    ]
+
+    return {
+        "doc_id": str(doc_id),
+        "title": d.title or d.filename,
+        "chunk_count": len(chunks),
+        "chunk_quality": {
+            "avg": sum(scores) // len(scores) if scores else 0,
+            "min": min(scores) if scores else 0,
+            "max": max(scores) if scores else 0,
+            "low_count": len(low_chunks),
+            "low_chunks": low_chunks,
+        },
+        "merge_suggestions": merge_pairs,
+    }

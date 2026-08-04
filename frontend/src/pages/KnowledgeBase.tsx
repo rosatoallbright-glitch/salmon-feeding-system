@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   Button,
   Form,
@@ -34,6 +34,7 @@ import {
   useCrawlPresets,
   useCrawlTasks,
   useDeleteDoc,
+  useFetchUrl,
   useKnowledgeDocs,
   useKnowledgeStats,
   usePauseCrawl,
@@ -107,12 +108,50 @@ export default function KnowledgeBase() {
 
 // ── Tab 1: 文档列表 ──
 
+const CJK_REGEX = /[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]/g;
+
+function detectLanguage(content: string | null | undefined): 'zh' | 'en' | 'mixed' {
+  if (!content) return 'en';
+  const cjk = (content.match(CJK_REGEX) || []).length;
+  const total = content.replace(/\s/g, '').length;
+  if (total === 0) return 'en';
+  const ratio = cjk / total;
+  if (ratio >= 0.15) return 'zh';
+  if (ratio > 0.02) return 'mixed';
+  return 'en';
+}
+
 function DocsTab() {
   const { data: docs, isLoading } = useKnowledgeDocs();
   const deleteDoc = useDeleteDoc();
+  const batchDelete = useBatchDelete();
   const [previewDoc, setPreviewDoc] = useState<KnowledgeDoc | null>(null);
+  const [searchText, setSearchText] = useState('');
+  const [filterSource, setFilterSource] = useState<string | undefined>(undefined);
+  const [filterLang, setFilterLang] = useState<string | undefined>(undefined);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
-  const columns: ColumnsType<typeof docs extends (infer T)[] ? T : never> = [
+  const filteredDocs = useMemo(() => {
+    let result = (docs ?? []) as KnowledgeDoc[];
+    if (searchText.trim()) {
+      const q = searchText.toLowerCase();
+      result = result.filter(
+        (d) =>
+          (d.title || '').toLowerCase().includes(q) ||
+          (d.filename || '').toLowerCase().includes(q) ||
+          (d.source_url || '').toLowerCase().includes(q)
+      );
+    }
+    if (filterSource) {
+      result = result.filter((d) => (d.source_type || '') === filterSource);
+    }
+    if (filterLang) {
+      result = result.filter((d) => detectLanguage(d.content) === filterLang);
+    }
+    return result;
+  }, [docs, searchText, filterSource, filterLang]);
+
+  const columns: ColumnsType<KnowledgeDoc> = [
     {
       title: '来源',
       dataIndex: 'source_type',
@@ -129,10 +168,21 @@ function DocsTab() {
       dataIndex: 'title',
       key: 'title',
       ellipsis: true,
-      render: (v: string | null, r: any) => v || r.filename || '—',
+      render: (v: string | null, r: KnowledgeDoc) => v || r.filename || '—',
     },
     { title: '格式', dataIndex: 'file_type', key: 'file_type', width: 60 },
     { title: '分块', dataIndex: 'chunk_count', key: 'chunk_count', width: 60 },
+    {
+      title: '语言',
+      key: 'lang',
+      width: 70,
+      render: (_: unknown, r: KnowledgeDoc) => {
+        const lang = detectLanguage(r.content);
+        if (lang === 'zh') return <Tag color="#10b981">中文</Tag>;
+        if (lang === 'mixed') return <Tag color="#f59e0b">混合</Tag>;
+        return <Tag color="#ef4444">英文</Tag>;
+      },
+    },
     {
       title: '源 URL',
       dataIndex: 'source_url',
@@ -162,7 +212,7 @@ function DocsTab() {
       title: '操作',
       key: 'action',
       width: 120,
-      render: (_: unknown, r: any) => (
+      render: (_: unknown, r: KnowledgeDoc) => (
         <span style={{ display: 'flex', gap: 4 }}>
           <Button size="small" icon={<EyeOutlined />} onClick={() => setPreviewDoc(r)}>
             内容
@@ -175,13 +225,81 @@ function DocsTab() {
     },
   ];
 
+  const rowSelection = {
+    selectedRowKeys: selectedIds,
+    onChange: (keys: React.Key[]) => setSelectedIds(keys as string[]),
+  };
+
+  const stats = useMemo(() => {
+    const all = (docs ?? []) as KnowledgeDoc[];
+    const zh = all.filter((d) => detectLanguage(d.content) === 'zh').length;
+    const en = all.filter((d) => detectLanguage(d.content) === 'en').length;
+    const mixed = all.filter((d) => detectLanguage(d.content) === 'mixed').length;
+    return { total: all.length, zh, en, mixed };
+  }, [docs]);
+
   return (
-    <>
-      <DataTable
-        data={(docs ?? []) as any[]}
+    <div>
+      <SectionCard title="筛选与搜索" style={{ marginBottom: 16 }}>
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+          <Input.Search
+            placeholder="搜索标题、文件名或 URL..."
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            style={{ width: 320 }}
+            allowClear
+          />
+          <Select
+            placeholder="来源筛选"
+            allowClear
+            value={filterSource}
+            onChange={setFilterSource}
+            style={{ width: 120 }}
+            options={[
+              { value: 'web', label: '爬取' },
+              { value: 'upload', label: '上传' },
+            ]}
+          />
+          <Select
+            placeholder="语言筛选"
+            allowClear
+            value={filterLang}
+            onChange={setFilterLang}
+            style={{ width: 120 }}
+            options={[
+              { value: 'zh', label: '中文' },
+              { value: 'en', label: '英文' },
+              { value: 'mixed', label: '混合' },
+            ]}
+          />
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            共 {stats.total} 篇（中文 {stats.zh} · 英文 {stats.en} · 混合 {stats.mixed}）
+            {filteredDocs.length !== stats.total && ` → 筛选后 ${filteredDocs.length} 篇`}
+          </Typography.Text>
+          {selectedIds.length > 0 && (
+            <Popconfirm
+              title={`确认删除选中 ${selectedIds.length} 条文档？`}
+              onConfirm={() => {
+                batchDelete.mutate(selectedIds, {
+                  onSuccess: () => setSelectedIds([]),
+                });
+              }}
+            >
+              <Button danger icon={<DeleteOutlined />} loading={batchDelete.isPending}>
+                批量删除 ({selectedIds.length})
+              </Button>
+            </Popconfirm>
+          )}
+        </div>
+      </SectionCard>
+      <Table
+        dataSource={filteredDocs}
         columns={columns as any}
         loading={isLoading}
-        emptyText="暂无知识文档"
+        rowKey="id"
+        rowSelection={rowSelection as any}
+        size="small"
+        pagination={{ pageSize: 20, showSizeChanger: true, showTotal: (t) => `共 ${t} 条` }}
       />
       <Modal
         title={previewDoc?.title || previewDoc?.filename || '文档内容'}
@@ -198,6 +316,22 @@ function DocsTab() {
             <Typography.Text type="secondary" style={{ marginLeft: 12 }}>
               来源：{(previewDoc as any).source_type === 'web' ? '网页抓取' : '手动上传'}
             </Typography.Text>
+            <Tag
+              color={
+                detectLanguage((previewDoc as any)?.content) === 'zh'
+                  ? '#10b981'
+                  : detectLanguage((previewDoc as any)?.content) === 'mixed'
+                    ? '#f59e0b'
+                    : '#ef4444'
+              }
+              style={{ marginLeft: 12 }}
+            >
+              {detectLanguage((previewDoc as any)?.content) === 'zh'
+                ? '中文'
+                : detectLanguage((previewDoc as any)?.content) === 'mixed'
+                  ? '混合'
+                  : '英文'}
+            </Tag>
           </p>
         )}
         <pre
@@ -215,7 +349,7 @@ function DocsTab() {
           {(previewDoc as any)?.content || '(无内容)'}
         </pre>
       </Modal>
-    </>
+    </div>
   );
 }
 
@@ -229,9 +363,17 @@ function CrawlTab() {
   const pauseCrawl = usePauseCrawl();
   const resumeCrawl = useResumeCrawl();
   const stopCrawl = useStopCrawl();
+  const fetchUrl = useFetchUrl();
   const [form] = Form.useForm();
   const [useAgent, setUseAgent] = useState(false);
   const [selectedPreset, setSelectedPreset] = useState<string | undefined>();
+  const [quickUrl, setQuickUrl] = useState('');
+
+  const handleQuickFetch = async (url: string) => {
+    if (!url.trim()) return;
+    await fetchUrl.mutateAsync({ url: url.trim() });
+    setQuickUrl('');
+  };
 
   const onPresetSelect = (presetUrl: string) => {
     setSelectedPreset(presetUrl);
@@ -324,6 +466,26 @@ function CrawlTab() {
 
   return (
     <div>
+      <SectionCard title="贴链接入库" style={{ marginBottom: 16 }}>
+        <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
+          粘贴文章链接，自动抓取→分块→入库，返回质量评分
+        </Typography.Text>
+        <Input.Search
+          value={quickUrl}
+          onChange={(e) => setQuickUrl(e.target.value)}
+          placeholder="粘贴文章链接，自动抓取入库..."
+          enterButton="抓取"
+          loading={fetchUrl.isPending}
+          onSearch={handleQuickFetch}
+          style={{ maxWidth: 520 }}
+        />
+        {fetchUrl.data && (
+          <Typography.Text type="success" style={{ display: 'block', marginTop: 8 }}>
+            已入库：{fetchUrl.data.title || fetchUrl.data.filename}（{fetchUrl.data.chunk_count}{' '}
+            块）
+          </Typography.Text>
+        )}
+      </SectionCard>
       <SectionCard title="提交爬取任务" style={{ marginBottom: 24 }}>
         <Form
           form={form}

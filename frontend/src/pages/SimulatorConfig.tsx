@@ -1,14 +1,15 @@
 import { Activity, Bug, Database, Pause, Play, RefreshCw, Zap } from 'lucide-react';
 import { Button, Card, Col, Row, Select, Space, Statistic, Tag, Typography, message } from 'antd';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { SectionCard } from '../components/ui';
+import { usePools } from '../hooks/use-pools';
 import { apiClient } from '../lib/api-client';
-import type { SeedResult, SimulatorStatus } from '../types';
+import type { Pool, SeedResult, SimulatorStatus } from '../types';
 
 const ANOMALY_MODES = [
   { value: 'low_oxygen', label: '低溶氧 (DO=3.2)' },
-  { value: 'high_temp', label: '高温 (19.5°C)' },
+  { value: 'high_temp', label: '高温 (22°C)' },
   { value: 'high_ammonia', label: '高氨氮 (0.03)' },
 ];
 
@@ -19,6 +20,13 @@ export default function SimulatorConfig() {
   const [selectedPool, setSelectedPool] = useState<string | undefined>(undefined);
   const [selectedMode, setSelectedMode] = useState<string>('low_oxygen');
 
+  const { data: pools = [] } = usePools();
+
+  const poolOptions = (pools as Pool[]).map((p) => ({
+    value: p.id,
+    label: `${p.name} (${p.fish_species ?? '三文鱼'} ${p.current_avg_weight ?? '-'}g)`,
+  }));
+
   const fetchStatus = async () => {
     try {
       const res = await apiClient.get<SimulatorStatus>('/simulator/status');
@@ -28,9 +36,9 @@ export default function SimulatorConfig() {
     }
   };
 
-  useState(() => {
+  useEffect(() => {
     fetchStatus();
-  });
+  }, []);
 
   const handleStart = async () => {
     setLoading('start');
@@ -76,7 +84,7 @@ export default function SimulatorConfig() {
 
   const handleInject = async () => {
     if (!selectedPool) {
-      message.warning('请先输入池 ID');
+      message.warning('请先选择养殖池');
       return;
     }
     setLoading('inject');
@@ -97,7 +105,7 @@ export default function SimulatorConfig() {
 
   const handleClearInject = async () => {
     if (!selectedPool) {
-      message.warning('请先输入池 ID');
+      message.warning('请先选择养殖池');
       return;
     }
     setLoading('clear');
@@ -185,16 +193,16 @@ export default function SimulatorConfig() {
       <SectionCard title="异常注入（M3 演示用）" sub="覆盖下一条模拟数据，供 M3 告警规则引擎消费">
         <Space orientation="vertical" style={{ width: '100%' }}>
           <Space wrap>
-            <Typography.Text>池 ID：</Typography.Text>
+            <Typography.Text>养殖池：</Typography.Text>
             <Select
               value={selectedPool}
               onChange={setSelectedPool}
-              style={{ width: 300 }}
-              placeholder="输入养殖池 UUID"
+              style={{ width: 340 }}
+              placeholder="选择养殖池"
               showSearch
-              mode="tags" // allows free text input
-              maxCount={1}
-              options={[]}
+              optionFilterProp="label"
+              options={poolOptions}
+              notFoundContent="暂无养殖池，请先生成种子数据"
             />
             <Typography.Text>模式：</Typography.Text>
             <Select

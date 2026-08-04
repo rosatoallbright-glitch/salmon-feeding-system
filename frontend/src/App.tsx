@@ -52,16 +52,28 @@ export default function App() {
               <Route path="/feeding/calculator" element={<FeedingCalculator />} />
               <Route path="/feeding/records" element={<FeedingRecords />} />
               <Route path="/alerts" element={<Alerts />} />
-              <Route path="/alert-rules" element={<AlertRules />} />
-              <Route path="/settings/simulator" element={<SimulatorConfig />} />
-              <Route path="/settings/wechat" element={<WeChatConfig />} />
-              <Route path="/settings/users" element={<UserManagement />} />
               <Route path="/analytics/fcr" element={<AnalyticsFcr />} />
               <Route path="/analytics/growth" element={<AnalyticsGrowth />} />
               <Route path="/analytics/efficiency" element={<AnalyticsEfficiency />} />
               <Route path="/qa" element={<AiQa />} />
-              <Route path="/knowledge" element={<KnowledgeBase />} />
+              {/* manager+ 才能访问的配置页面 */}
+              <Route element={<ProtectedRoute roles={['admin', 'manager']} />}>
+                <Route path="/alert-rules" element={<AlertRules />} />
+                <Route path="/settings/simulator" element={<SimulatorConfig />} />
+                <Route path="/settings/wechat" element={<WeChatConfig />} />
+                <Route path="/knowledge" element={<KnowledgeBase />} />
+              </Route>
               <Route path="/batches" element={<BatchManagement />} />
+              {/* manager+ 才能访问的配置页面 */}
+              <Route element={<ProtectedRoute roles={['admin', 'manager']} />}>
+                <Route path="/alert-rules" element={<AlertRules />} />
+                <Route path="/settings/simulator" element={<SimulatorConfig />} />
+                <Route path="/settings/wechat" element={<WeChatConfig />} />
+              </Route>
+              {/* 仅 admin 能访问用户管理 */}
+              <Route element={<ProtectedRoute roles={['admin']} />}>
+                <Route path="/settings/users" element={<UserManagement />} />
+              </Route>
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />

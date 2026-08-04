@@ -48,6 +48,10 @@ class KnowledgeDoc(Base):
         ForeignKey("crawl_tasks.id", ondelete="SET NULL"), nullable=True
     )
 
+    # ── M7 自动分类 ──
+    scenario: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    quality_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
 
 class KnowledgeChunk(Base):
     __tablename__ = "knowledge_chunks"

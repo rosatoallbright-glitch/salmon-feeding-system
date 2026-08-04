@@ -20,6 +20,7 @@ import asyncio
 from datetime import datetime, timezone
 from uuid import UUID
 
+import httpx
 from sqlalchemy import delete, select
 
 from ..config import settings
@@ -32,6 +33,7 @@ from .agent.planner import fallback_plan, plan_crawl, plan_input_hash
 from .agent.schemas import CuratorDecision
 from .agent.scorer import fallback_score, score_chunks, scorer_input_hash, should_retry
 from .chunker import Chunk, ChunkStrategy, chunk_document
+from .classifier import classify_document
 from .crawler import CrawlPage, crawl, hash_url
 from .embedder import embed_texts
 from .models import CrawlTask, CrawlUrl, KnowledgeChunk, KnowledgeDoc
@@ -40,6 +42,109 @@ from .translator import is_chinese_content, translate_to_chinese
 
 # 批量插入分批大小：百万级场景下每 500 条提交一次，平衡内存与事务开销
 _BULK_INSERT_BATCH = 500
+
+# ── 规则相关性预筛选关键词（轻量级，不依赖 LLM/Agent） ──
+# 仅当标题+正文前 2000 字中无任何关键词命中时才跳过，保守过滤
+_RULE_KW_MINIMAL = (
+    "salmon",
+    "salmonid",
+    "trout",
+    "鲑",
+    "鮭",
+    "三文鱼",
+    "三文魚",
+    "虹鳟",
+    "虹鱒",
+    "aquaculture",
+    "水产养殖",
+    "水產養殖",
+    "fish farm",
+    "fish farming",
+    "feed",
+    "feeding",
+    "饲料",
+    "飼料",
+    "投喂",
+    "fcr",
+    "hatchery",
+    "鱼苗",
+    "魚苗",
+    "cage",
+    "网箱",
+    "網箱",
+    "ras",
+    "recirculating",
+    "循环水",
+    "循環水",
+    "dissolved oxygen",
+    "溶氧",
+    "水质",
+    "水質",
+    "water quality",
+    "fishmeal",
+    "鱼粉",
+    "魚粉",
+    "seafood",
+    "海鲜",
+    "海鮮",
+    "fishery",
+    "渔业",
+    "漁業",
+    "水产",
+    "水產",
+    "养殖",
+    "養殖",
+    "farming",
+    "sea lice",
+    "海虱",
+    "vaccination",
+    "疫苗",
+    "broodstock",
+    "亲鱼",
+    "親魚",
+    "smolt",
+    "幼鲑",
+    "harvest",
+    "收获",
+    "收穫",
+    "mortality",
+    "死亡率",
+    "feed conversion",
+    "growth rate",
+    "生长",
+    "生長",
+    "摄食",
+    "挪威",
+    "norway",
+    "智利",
+    "chile",
+    "mowi",
+    "biomar",
+    "skretting",
+    "cermaq",
+    "grieg",
+    "scaleaq",
+    "akva",
+    "iffo",
+    "asc",
+    "bap",
+    "globalgap",
+    "sustainable",
+    "可持续",
+    "可持續",
+)
+_RULE_PREVIEW_CHARS = 2000
+
+
+def _rule_relevance_check(normalized: NormalizedDocument) -> bool:
+    """轻量级规则相关性预筛选：标题+正文前 2000 字中无任何关键词则判定为无关。
+
+    纯确定性、零 LLM 开销，在 Curator 之前执行。
+    仅当完全无关键词命中时才拒绝（保守策略，宁可多留不可误删）。
+    """
+    text = (normalized.title or "") + "\n" + normalized.markdown[:_RULE_PREVIEW_CHARS]
+    text_lower = text.lower()
+    return any(kw in text_lower for kw in _RULE_KW_MINIMAL)
 
 
 # ──────────────────────────────────────────────────────────────
@@ -90,6 +195,13 @@ async def run_crawl_pipeline(
             )
             return
 
+        # 合并全局路径黑名单（settings）与 Planner 返回的排除路径
+        global_excludes = settings.crawl_exclude_path_list
+        if exclude_patterns:
+            effective_excludes = list(set(exclude_patterns + global_excludes))
+        else:
+            effective_excludes = global_excludes if global_excludes else None
+
         logger.info(
             "pipeline.start",
             task_id=str(task_id),
@@ -97,6 +209,7 @@ async def run_crawl_pipeline(
             max_depth=effective_depth,
             max_pages=pages,
             agent_enabled=settings.rag_agent_enabled,
+            exclude_count=len(effective_excludes or []),
         )
 
         # ── 爬取 → 逐页处理 ──
@@ -105,7 +218,7 @@ async def run_crawl_pipeline(
             max_depth=effective_depth,
             max_pages=pages,
             url_patterns=url_patterns,
-            exclude_patterns=exclude_patterns,
+            exclude_patterns=effective_excludes,
         ):
             # 暂停/中止检查：每页开始前查一次 DB 状态
             current_status = await _check_task_status(task_id)
@@ -168,6 +281,19 @@ async def _process_page(task_id: UUID, page: CrawlPage) -> None:
     """
     url_h = hash_url(page.url)
 
+    # HTTP 状态码过滤：4xx/5xx 错误页直接跳过，不入库
+    if page.status_code >= 400:
+        logger.info(
+            "pipeline.skip_http_error",
+            url=page.url,
+            status_code=page.status_code,
+        )
+        await _record_crawl_url(
+            task_id, page, url_h, status="skipped", content_hash=None
+        )
+        await _increment_task_counter(task_id, "pages_skipped")
+        return
+
     # 仅处理 HTML 页面（PDF 走 normalize_pdf，此处暂不接入）
     if "text/html" not in page.content_type or not page.raw_html:
         logger.debug(
@@ -210,8 +336,22 @@ async def _process_page(task_id: UUID, page: CrawlPage) -> None:
                 content_hash=original_content_hash,
             )
 
+    # ── 规则相关性预筛选：标题+正文无任何养殖关键词则直接跳过（零 LLM 开销） ──
+    if not _rule_relevance_check(normalized):
+        logger.info(
+            "pipeline.skip_rule_filter",
+            url=page.url,
+            title=normalized.title or "",
+        )
+        await _record_crawl_url(
+            task_id, page, url_h, status="skipped", content_hash=normalized.content_hash
+        )
+        await _increment_task_counter(task_id, "pages_skipped")
+        return
+
     # ── Agent 注入点 ② Curator：LLM 判断页面是否属于养殖领域（每页 1 次） ──
     # RAG_AGENT_ENABLED=false 时走 fallback：is_relevant=True（默认保留所有页面）
+    # 规则预筛选已在上方过滤了完全无关的页面，Curator 做更精细的分类与信息密度评估
     curator_decision = await _maybe_curator(task_id, normalized)
     if not curator_decision.is_relevant:
         logger.info(
@@ -244,7 +384,9 @@ async def _process_page(task_id: UUID, page: CrawlPage) -> None:
             await _increment_task_counter(task_id, "pages_skipped")
             return
 
-    # ③ 创建/更新文档
+    # ③ 创建/更新文档（含自动分类）
+    classification = classify_document(normalized.title or "", normalized.markdown)
+
     async with async_session_factory() as db:
         doc = KnowledgeDoc(
             filename=normalized.title or page.url,
@@ -257,6 +399,8 @@ async def _process_page(task_id: UUID, page: CrawlPage) -> None:
             metadata_=normalized.metadata,
             crawl_task_id=task_id,
             status="processing",
+            scenario=classification.scenario,
+            quality_score=classification.overall,
         )
         db.add(doc)
         await db.commit()
@@ -589,3 +733,117 @@ async def _check_task_status(task_id: UUID) -> str:
     async with async_session_factory() as db:
         task = await db.get(CrawlTask, task_id)
         return task.status if task else "aborted"
+
+
+# ──────────────────────────────────────────────────────────────
+# 单页抓取：fetch-url 端点
+# ──────────────────────────────────────────────────────────────
+
+
+async def run_single_url_pipeline(url: str, *, title: str | None = None) -> dict:
+    """单页抓取：httpx GET → normalize → chunk → embed → insert → score。
+
+    复用 M6 全部模块（normalize/chunk/embed/bulk_insert/_score_document），
+    但不依赖 CrawlTask，独立创建 KnowledgeDoc + KnowledgeChunk。
+
+    Returns:
+        {doc_id, title, chunk_count, quality_score, status, issues}
+    """
+    from ..shared.errors import ValidationError
+    from .service import _score_document
+
+    try:
+        async with httpx.AsyncClient(timeout=30, follow_redirects=True) as client:
+            resp = await client.get(
+                url,
+                headers={
+                    "User-Agent": settings.crawl_user_agent,
+                    "Accept": "text/html,application/xhtml+xml",
+                    "Accept-Language": "zh-CN,en;q=0.9",
+                },
+            )
+            resp.raise_for_status()
+            raw_html = resp.text
+    except httpx.HTTPStatusError as exc:
+        raise ValidationError(f"目标页面返回 HTTP {exc.response.status_code}，无法抓取")
+    except httpx.RequestError as exc:
+        raise ValidationError(f"网络请求失败：{exc.__class__.__name__}")
+
+    normalized = normalize(raw_html, url)
+    if not normalized.markdown.strip():
+        raise ValidationError(
+            "页面无可提取的正文内容"
+            "（可能是 JS 动态渲染页面，或页面结构不含标准 HTML 正文容器）"
+        )
+
+    strategy = fallback_advise(normalized)
+    chunks = chunk_document(normalized, strategy)
+    if not chunks:
+        raise ValidationError("页面正文太短，无法分块")
+
+    contents = [c.content for c in chunks]
+    embeddings = await embed_texts(contents)
+
+    async with async_session_factory() as db:
+        classification = classify_document(
+            title or normalized.title or "", normalized.markdown
+        )
+
+        doc = KnowledgeDoc(
+            filename=title or normalized.title or url,
+            title=title or normalized.title,
+            content=normalized.markdown,
+            file_type="html",
+            source_type="web",
+            source_url=url,
+            content_hash=normalized.content_hash,
+            metadata_=normalized.metadata,
+            status="processing",
+            scenario=classification.scenario,
+            quality_score=classification.overall,
+        )
+        db.add(doc)
+        await db.commit()
+        await db.refresh(doc)
+
+        rows = [
+            {
+                "doc_id": doc.id,
+                "chunk_index": c.chunk_index,
+                "heading": c.heading[:300] if c.heading else None,
+                "heading_path": " > ".join(c.heading_path) if c.heading_path else None,
+                "content": c.content,
+                "token_count": c.token_count,
+                "source_type": c.source_type,
+                "embedding": emb,
+            }
+            for c, emb in zip(chunks, embeddings)
+        ]
+        stmt = KnowledgeChunk.__table__.insert()
+        await db.execute(stmt, rows)
+        await db.commit()
+
+        doc.chunk_count = len(chunks)
+        doc.status = "ready"
+        await db.commit()
+        await db.refresh(doc)
+
+        score, issues = _score_document(doc)
+
+    logger.info(
+        "pipeline.single_url_done",
+        url=url,
+        doc_id=str(doc.id),
+        chunks=len(chunks),
+        score=score,
+    )
+
+    return {
+        "doc_id": str(doc.id),
+        "title": doc.title or "",
+        "chunk_count": len(chunks),
+        "quality_score": score,
+        "status": doc.status,
+        "scenario": doc.scenario or "",
+        "issues": issues,
+    }

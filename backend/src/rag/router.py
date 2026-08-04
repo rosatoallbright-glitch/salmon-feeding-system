@@ -8,24 +8,30 @@ from fastapi import APIRouter, Depends, Query, UploadFile
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..auth.dependencies import get_current_user
+from ..auth.dependencies import get_current_user, require_manager
 from ..auth.models import User
 from ..database import get_db
 from .embedder import embed_texts
 from .generator import generate_stream
-from .retriever import retrieve_top_k
+from .intent import classify_intent
+from .pipeline import run_single_url_pipeline
+from .query_rewriter import rewrite_query
+from .retriever import retrieve_top_k_weighted
 from .schemas import (
     AgentDecisionResponse,
     CrawlPauseResponse,
     CrawlPresetSite,
     CrawlRequest,
     CrawlTaskResponse,
+    FetchUrlRequest,
+    FetchUrlResponse,
     KnowledgeDocResponse,
     KnowledgeStatsResponse,
     QaFeedbackRequest,
     QaRequest,
 )
 from .service import (
+    audit_chunks,
     audit_quality,
     batch_delete_docs,
     create_crawl_task,
@@ -37,6 +43,7 @@ from .service import (
     list_crawl_tasks,
     list_docs,
     pause_crawl_task,
+    qa_coverage_analysis,
     rerun_crawl_task,
     resume_crawl_task,
     stop_crawl_task,
@@ -59,6 +66,8 @@ def _doc_to_response(d) -> KnowledgeDocResponse:
         source_url=d.source_url,
         content=d.content,
         error_msg=d.error_msg,
+        scenario=d.scenario,
+        quality_score=d.quality_score,
         uploaded_at=d.uploaded_at.isoformat() if d.uploaded_at else None,
         processed_at=d.processed_at.isoformat() if d.processed_at else None,
     )
@@ -92,12 +101,42 @@ async def ask(
     db: AsyncSession = Depends(get_db),
     _user: User = Depends(get_current_user),
 ):
-    emb = await embed_texts([body.question])
-    chunks = await retrieve_top_k(db, emb[0])
+    # ① 查询改写
+    queries = await rewrite_query(body.question)
+
+    # ② 意图分类
+    intent, confidence = classify_intent(body.question)
+
+    # ③ 多路加权检索
+    all_embeddings = await embed_texts(queries)
+    all_chunks: list[dict] = []
+    for emb in all_embeddings:
+        chunks = await retrieve_top_k_weighted(db, emb, k=3, intent=intent)
+        all_chunks.extend(chunks)
+
+    # ④ 去重 + 重排（按相似度取 Top-5）
+    top_chunks = _dedup_and_rerank(all_chunks, k=5)
+
+    # ⑤ 流式生成
     return StreamingResponse(
-        generate_stream(body.question, chunks),
+        generate_stream(
+            body.question, top_chunks, intent=intent, confidence=confidence
+        ),
         media_type="text/event-stream",
     )
+
+
+def _dedup_and_rerank(chunks: list[dict], k: int = 5) -> list[dict]:
+    """按 id 去重，按 similarity 降序取 Top-K。"""
+    seen: set[str] = set()
+    unique: list[dict] = []
+    for c in chunks:
+        cid = str(c.get("id", ""))
+        if cid not in seen:
+            seen.add(cid)
+            unique.append(c)
+    unique.sort(key=lambda c: c.get("similarity", 0), reverse=True)
+    return unique[:k]
 
 
 @qa_router.post("/feedback")
@@ -124,7 +163,7 @@ async def list_all(
 async def upload(
     file: UploadFile,
     db: AsyncSession = Depends(get_db),
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_manager),
 ):
     if not file.filename or not file.filename.endswith((".md", ".txt")):
         from fastapi import HTTPException
@@ -145,7 +184,7 @@ async def upload(
 async def remove(
     doc_id: UUID,
     db: AsyncSession = Depends(get_db),
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_manager),
 ):
     await delete_doc(db, doc_id)
     return {"status": "deleted"}
@@ -155,7 +194,7 @@ async def remove(
 async def batch_delete(
     doc_ids: list[UUID],
     db: AsyncSession = Depends(get_db),
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_manager),
 ):
     """批量删除文档（含关联分块）。"""
     count = await batch_delete_docs(db, doc_ids)
@@ -169,6 +208,16 @@ async def audit_docs(
 ):
     """文档质量审计：基于规则的评分 + 问题列表。"""
     return await audit_quality(db)
+
+
+@knowledge_router.get("/audit/{doc_id}")
+async def audit_doc_chunks(
+    doc_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    """单文档块级质量审计：每块五场景评分 + 合并建议。"""
+    return await audit_chunks(db, doc_id)
 
 
 # ── M6 爬取任务 API ──
@@ -320,6 +369,91 @@ _PRESET_SITES: list[CrawlPresetSite] = [
         priority=4,
         lang="zh",
     ),
+    # ── 国内深度信息源（市场·标准·地方实践·学术） ──
+    CrawlPresetSite(
+        name="全国标准信息公共服务平台",
+        url="https://www.spc.org.cn",
+        category="cn_standard_platform",
+        priority=8,
+        lang="zh",
+    ),
+    CrawlPresetSite(
+        name="南方农村报",
+        url="https://epaper.nfncb.cn",
+        category="cn_agr_news",
+        priority=6,
+        lang="zh",
+    ),
+    CrawlPresetSite(
+        name="今日象山",
+        url="https://dzb.cnxsg.cn",
+        category="cn_local_news",
+        priority=7,
+        lang="zh",
+    ),
+    CrawlPresetSite(
+        name="日照新闻网",
+        url="https://www.rznews.cn",
+        category="cn_local_news",
+        priority=7,
+        lang="zh",
+    ),
+    CrawlPresetSite(
+        name="央广网",
+        url="https://cn.cnr.cn",
+        category="cn_national_media",
+        priority=6,
+        lang="zh",
+    ),
+    CrawlPresetSite(
+        name="中国日报网",
+        url="https://cn.chinadaily.com.cn",
+        category="cn_national_media",
+        priority=5,
+        lang="zh",
+    ),
+    CrawlPresetSite(
+        name="新华网",
+        url="https://www.xinhuanet.com",
+        category="cn_national_media",
+        priority=6,
+        lang="zh",
+    ),
+    CrawlPresetSite(
+        name="潮新闻",
+        url="https://tidenews.com.cn",
+        category="cn_local_news",
+        priority=8,
+        lang="zh",
+    ),
+    CrawlPresetSite(
+        name="中国水产流通与加工协会",
+        url="https://www.cawa.org.cn",
+        category="cn_industry_assoc",
+        priority=8,
+        lang="zh",
+    ),
+    CrawlPresetSite(
+        name="海鲜指南",
+        url="https://www.seafoodatlas.com",
+        category="cn_industry_media",
+        priority=6,
+        lang="zh",
+    ),
+    CrawlPresetSite(
+        name="中国知网CNKI",
+        url="https://wap.cnki.net",
+        category="cn_academic",
+        priority=5,
+        lang="zh",
+    ),
+    CrawlPresetSite(
+        name="维普网",
+        url="https://dianda.cqvip.com",
+        category="cn_academic",
+        priority=4,
+        lang="zh",
+    ),
 ]
 
 
@@ -327,6 +461,18 @@ _PRESET_SITES: list[CrawlPresetSite] = [
 async def list_presets():
     """返回三文鱼养殖相关预设爬取站点列表。"""
     return _PRESET_SITES
+
+
+# ── 单页抓取 ──
+
+
+@knowledge_router.post("/fetch-url", response_model=FetchUrlResponse, status_code=201)
+async def fetch_url(
+    body: FetchUrlRequest,
+    _user: User = Depends(get_current_user),
+):
+    """抓取单个 URL，规范化 → 分块 → 向量化 → 入库，返回文档 ID 与质量评分。"""
+    return await run_single_url_pipeline(body.url, title=body.title)
 
 
 # ── 暂停 / 恢复 / 中止 ──
@@ -404,6 +550,15 @@ async def knowledge_stats(
 ):
     """知识库统计：文档数/分块数/来源分布/任务统计。"""
     return await get_knowledge_stats(db)
+
+
+@knowledge_router.get("/qa-coverage")
+async def qa_coverage(
+    db: AsyncSession = Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    """五场景覆盖度仪表盘：每个场景的文档数、均分、盲区、补源建议。"""
+    return await qa_coverage_analysis(db)
 
 
 @knowledge_router.post("/rebuild-index")

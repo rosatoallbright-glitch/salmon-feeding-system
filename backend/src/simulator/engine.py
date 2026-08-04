@@ -12,7 +12,7 @@ from uuid import UUID
 
 ANOMALY_MODES = {
     "low_oxygen": {"dissolved_oxygen": 3.2},
-    "high_temp": {"temperature": 19.5},
+    "high_temp": {"temperature": 22.0},
     "high_ammonia": {"ammonia_nitrogen": 0.03},
 }
 

@@ -48,13 +48,17 @@ export default function AlertRules() {
   const [newOp, setNewOp] = useState('>');
   const [newThreshold, setNewThreshold] = useState(0);
   const [newLevel, setNewLevel] = useState<AlertLevel>('P1');
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   const handleToggle = async (rule: AlertRule) => {
+    setTogglingId(rule.id);
     try {
       await toggleMut.mutateAsync({ id: rule.id, enabled: !rule.enabled });
       message.success(rule.enabled ? '已禁用' : '已启用');
     } catch {
       message.error('操作失败');
+    } finally {
+      setTogglingId(null);
     }
   };
 
@@ -168,9 +172,10 @@ export default function AlertRules() {
       width: 80,
       render: (v: boolean, r: AlertRule) => (
         <Switch
+          key={r.id}
           checked={v}
           size="small"
-          loading={toggleMut.isPending}
+          loading={togglingId === r.id}
           onChange={() => handleToggle(r)}
         />
       ),

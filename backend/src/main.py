@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -28,6 +29,7 @@ from .shared.rate_limit import RateLimitMiddleware
 from .shared.security_headers import SecurityHeadersMiddleware
 from .simulator.router import router as simulator_router
 from .simulator.service import lifespan as sim_lifespan
+from .wechat.router import router as wechat_router
 
 configure_logging()
 
@@ -38,8 +40,10 @@ async def app_lifespan(_app: FastAPI):
 
     from .alert.engine import start as start_engine
     from .alert.engine import stop as stop_engine
+    from .rag.scheduler import scheduled_crawl_loop
 
     start_engine()
+    asyncio.create_task(scheduled_crawl_loop())
 
     async with sim_lifespan():
         yield
@@ -86,6 +90,7 @@ app.include_router(analytics_router)
 app.include_router(batches_router)
 app.include_router(qa_router)
 app.include_router(knowledge_router)
+app.include_router(wechat_router)  # 企微回调，无需 JWT 鉴权（企微服务器调用）
 
 # WebSocket 端点
 app.websocket("/ws/alerts")(ws_alerts_endpoint)

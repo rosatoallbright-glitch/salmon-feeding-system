@@ -172,3 +172,17 @@ export function useAgentDecisions(taskId?: string | null, point?: string | null)
     refetchInterval: 10000,
   });
 }
+
+// ── 单 URL 抓取 ──
+
+export function useFetchUrl() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { url: string; title?: string }) =>
+      apiClient.post<KnowledgeDoc>('/knowledge/fetch-url', payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: KB_KEY });
+      qc.invalidateQueries({ queryKey: STATS_KEY });
+    },
+  });
+}

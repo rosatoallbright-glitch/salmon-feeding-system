@@ -27,7 +27,7 @@ _RULE_CODE_CONFLICT = [{"field": "code", "message": "规则代码已存在"}]
 
 async def list_rules(db: AsyncSession) -> list[AlertRuleResponse]:
     result = await db.execute(
-        select(AlertRule).order_by(AlertRule.level.asc(), AlertRule.created_at.asc())
+        select(AlertRule).order_by(AlertRule.level.asc(), AlertRule.code.asc())
     )
     rules = result.scalars().all()
     return [_rule_to_response(r) for r in rules]

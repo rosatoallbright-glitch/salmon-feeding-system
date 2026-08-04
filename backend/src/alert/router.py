@@ -7,7 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..auth.dependencies import get_current_user
+from ..auth.dependencies import get_current_user, require_manager
 from ..database import get_db
 from .schemas import (
     AlertAckRequest,
@@ -131,7 +131,7 @@ async def list_rules_endpoint(
 async def create_rule_endpoint(
     body: AlertRuleCreate,
     db: AsyncSession = Depends(get_db),
-    _=Depends(get_current_user),
+    _=Depends(require_manager),
 ) -> AlertRuleResponse:
     return await create_rule(db, body)
 
@@ -141,7 +141,7 @@ async def update_rule_endpoint(
     rule_id: UUID,
     body: AlertRuleUpdate,
     db: AsyncSession = Depends(get_db),
-    _=Depends(get_current_user),
+    _=Depends(require_manager),
 ) -> AlertRuleResponse:
     return await update_rule(db, rule_id, body)
 
@@ -151,6 +151,6 @@ async def toggle_rule_endpoint(
     rule_id: UUID,
     enabled: bool = Query(...),
     db: AsyncSession = Depends(get_db),
-    _=Depends(get_current_user),
+    _=Depends(require_manager),
 ) -> AlertRuleResponse:
     return await toggle_rule(db, rule_id, enabled)

@@ -7,7 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..auth.dependencies import get_current_user
+from ..auth.dependencies import require_manager
 from ..auth.models import User
 from ..database import get_db
 from ..shared.errors import ValidationError
@@ -21,7 +21,7 @@ router = APIRouter(prefix="/api/simulator", tags=["模拟器"])
 
 @router.post("/start")
 async def start(
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_manager),
 ) -> dict[str, str]:
     try:
         sim_service.start()
@@ -32,7 +32,7 @@ async def start(
 
 @router.post("/stop")
 async def stop_endpoint(
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_manager),
 ) -> dict[str, str]:
     if not is_running():
         return {"status": "stopped"}
@@ -48,7 +48,7 @@ async def status_endpoint() -> dict[str, bool]:
 @router.post("/seed")
 async def seed(
     db: AsyncSession = Depends(get_db),
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_manager),
 ) -> dict[str, object]:
     result = await generate_seed_data(db)
     return result
@@ -58,7 +58,7 @@ async def seed(
 async def inject(
     pool_id: UUID = Query(...),
     mode: str = Query(...),
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_manager),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, str]:
     valid_modes = list(ANOMALY_MODES.keys())
@@ -94,7 +94,7 @@ async def inject(
 @router.post("/inject/clear")
 async def clear_inject(
     pool_id: UUID = Query(...),
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_manager),
 ) -> dict[str, str]:
     clear_anomaly(pool_id)
     return {"status": "cleared"}

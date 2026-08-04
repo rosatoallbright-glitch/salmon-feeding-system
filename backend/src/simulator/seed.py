@@ -91,7 +91,7 @@ async def generate_seed_data(db: AsyncSession) -> dict[str, object]:
             "environment_points": 0,
             "feeding_records": 0,
             "growth_records": 0,
-            "skipped_existing": True,
+            "skipped": True,
         }
     else:
         pools = []
@@ -210,5 +210,5 @@ async def generate_seed_data(db: AsyncSession) -> dict[str, object]:
         "environment_points": env_count,
         "feeding_records": feed_count,
         "growth_records": growth_count,
-        "skipped_existing": skip_pools,
+        "skipped": skip_pools,
     }
